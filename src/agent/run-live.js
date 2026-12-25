@@ -1,0 +1,104 @@
+// src/agent/run-live.js — the only agent module that touches the real
+// world: saved model settings, the streaming transport, and tier-one data
+// sources. It binds those into the pure loop (src/agent/loop.js) and the
+// read-only tools (src/agent/tools.js) and delegates everything else.
+//
+// Peer sets arrive as a plain object from the dashboard (which loads
+// data/peers.json), so this module needs no fetch or chrome of its own.
+// In demo mode the same tool deps are bound to the offline fixtures.
+import { runAgent } from "./loop.js";
+import { runTool, TOOLS } from "./tools.js";
+import { checkAnswerNumbers } from "./answer-check.js";
+import { makeStreamingTransport } from "../llm/client.js";
+import { getModelConfig } from "../sources/settings.js";
+import { fetchTickerMap, fetchSubmissions } from "../sources/sec-source.js";
+import { assembleFundamentals } from "../sources/fundamentals.js";
+import { fetchPrices } from "../sources/price-source.js";
+import {
+  loadDemoTickerMap,
+  loadDemoSubmissions,
+  assembleDemoFundamentals,
+  loadDemoPrices,
+} from "../sources/demo.js";
+
+function liveToolDeps() {
+  return {
+    fetchTickerMap: () => fetchTickerMap(),
+    fetchSubmissions: (cik) => fetchSubmissions(cik),
+    assembleFundamentals: (cik) => assembleFundamentals(cik),
+    fetchPrices: (ticker) => fetchPrices(ticker),
+  };
+}
+
+function demoToolDeps() {
+  let cachedMap = null;
+  const tickerForCik = async (cik) => {
+    if (!cachedMap) {
+      const res = await loadDemoTickerMap();
+      cachedMap = res?.ok ? res.map ?? {} : {};
+    }
+    const digits = String(cik ?? "").replace(/\D/g, "");
+    for (const [ticker, entry] of Object.entries(cachedMap ?? {})) {
+      if (String(entry?.cik ?? "").replace(/\D/g, "") === digits) return ticker;
+    }
+    return null;
+  };
+  return {
+    fetchTickerMap: () => loadDemoTickerMap(),
+    fetchSubmissions: async (cik) => {
+      const ticker = await tickerForCik(cik);
+      return ticker ? loadDemoSubmissions(ticker) : { ok: false, reason: "no_demo_data" };
+    },
+    assembleFundamentals: async (cik) => {
+      const ticker = await tickerForCik(cik);
+      return ticker ? assembleDemoFundamentals(ticker) : { ok: false, reason: "no_demo_data" };
+    },
+    fetchPrices: (ticker) => loadDemoPrices(ticker),
+  };
+}
+
+// Promisify the streaming transport: resolve with the full reply, reject on
+// a real error or when the run is stopped, so the loop always settles.
+function makeLlm(transport, signal) {
+  return async ({ messages }) => {
+    const request = transport(messages, { signal });
+    if (!signal) return { text: await request };
+    return Promise.race([
+      request.then((text) => ({ text })),
+      new Promise((_, reject) => {
+        if (signal.aborted) reject(new Error("Stopped."));
+        else signal.addEventListener("abort", () => reject(new Error("Stopped.")), { once: true });
+      }),
+    ]);
+  };
+}
+
+export async function runLive({ question, onStep, signal, peerSets, demo = false, deps: overrides } = {}) {
+  const getConfig = overrides?.getModelConfig ?? getModelConfig;
+  const settings = await getConfig();
+  if (!settings?.model) {
+    return {
+      final: null,
+      steps: [],
+      stopped: "no_model",
+      error: "No local model configured. Set the model name in Settings (for this project: http://localhost:8000/v1/chat/completions, model muse-glimmer-1.5-30b) and make sure the server is running.",
+      answerWarning: null,
+      retries: 0,
+    };
+  }
+  const transport = overrides?.makeTransport
+    ? overrides.makeTransport(settings)
+    : makeStreamingTransport({ settings });
+  const toolDeps = overrides?.buildToolDeps
+    ? await overrides.buildToolDeps({ demo, peerSets })
+    : { ...(demo ? demoToolDeps() : liveToolDeps()), peerSets: peerSets ?? {} };
+  return runAgent({
+    question,
+    llm: makeLlm(transport, signal),
+    tools: (name, args) => runTool(name, args, toolDeps),
+    onStep,
+    signal,
+    toolNames: TOOLS.map((t) => t.name),
+    checkAnswer: (finalText, steps) => checkAnswerNumbers(finalText, steps),
+  });
+}

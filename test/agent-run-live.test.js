@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runLive } from "../src/agent/run-live.js";
+
+const action = (tool, args) => JSON.stringify({ thought: "Next step", action: { tool, args } });
+const final = (text) => JSON.stringify({ thought: "I have enough evidence", final: text });
+
+test("runLive: no configured model returns no_model without touching tools", async () => {
+  const result = await runLive({ question: "How is NVDA?" });
+  assert.equal(result.stopped, "no_model");
+  assert.equal(result.final, null);
+  assert.match(result.error, /No local model configured/);
+});
+
+test("runLive: with a model it delegates to the loop with real-shaped results", async () => {
+  const replies = [
+    action("resolve_ticker", { ticker: "NVDA" }),
+    final("NVDA is NVIDIA Corporation."),
+  ];
+  const result = await runLive({
+    question: "Resolve NVDA",
+    deps: {
+      getModelConfig: async () => ({ baseUrl: "http://localhost:8000/v1/chat/completions", model: "muse-glimmer-1.5-30b", temperature: 0 }),
+      makeTransport: () => async () => replies.shift(),
+      buildToolDeps: async () => ({
+        fetchTickerMap: async () => ({ ok: true, map: { NVDA: { cik: "1045815", name: "NVIDIA Corporation" } } }),
+        fetchSubmissions: async () => ({ ok: true, data: { sic: "3674", sicDescription: "Semiconductors" } }),
+        peerSets: {},
+      }),
+    },
+  });
+  assert.equal(result.stopped, "final");
+  assert.equal(result.final, "NVDA is NVIDIA Corporation.");
+  assert.equal(result.steps.length, 1);
+  assert.equal(result.steps[0].result.cik, "0001045815");
+});
+
+test("runLive: a check warning is surfaced beside the answer", async () => {
+  const replies = [final("NVDA revenue grew 42% last year.")];
+  const result = await runLive({
+    question: "NVDA growth?",
+    deps: {
+      getModelConfig: async () => ({ baseUrl: "http://localhost:8000/v1/chat/completions", model: "muse-glimmer-1.5-30b", temperature: 0 }),
+      makeTransport: () => async () => replies.shift(),
+      buildToolDeps: async () => ({ peerSets: {} }),
+    },
+  });
+  assert.equal(result.stopped, "final");
+  assert.match(result.answerWarning, /42/);
+});
