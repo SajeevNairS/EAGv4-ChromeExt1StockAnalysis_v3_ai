@@ -195,3 +195,14 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--muted)
 .preview-empty{font-style:italic;margin-top:.6rem}
 .report-log-title{margin:1.25rem 0 .5rem;font-size:.82rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 
+
+/* Agent tab: live steps, answer, warning, trace download */
+.agent-steps{display:grid;gap:.75rem;margin-top:1rem}
+.agent-step{border:1px solid rgba(100,116,139,.3);border-radius:.6rem;padding:.8rem 1rem}
+.agent-step h4{margin:0 0 .4rem;font-size:.95rem}
+.agent-step .thought{color:var(--muted);font-style:italic;margin:0 0 .5rem}
+.agent-step pre{margin:.4rem 0 0;padding:.7rem;border-radius:.5rem;background:rgba(15,23,42,.05);white-space:pre-wrap;word-break:break-word;font-size:.82rem;overflow:auto}
+.agent-step .error pre{background:rgba(220,38,38,.08);color:#991b1b}
+.agent-answer{white-space:pre-wrap;line-height:1.55;margin-top:1rem}
+.agent-warning{margin-top:.75rem;padding:.7rem .9rem;border:1px solid rgba(217,119,6,.4);border-radius:.6rem;background:rgba(217,119,6,.08);color:#92400e}
+

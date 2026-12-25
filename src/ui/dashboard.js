@@ -25,6 +25,8 @@ import { makeStreamingTransport } from "../llm/client.js";
 import { parsePartialReport } from "../llm/partial-report.js";
 import { PROSE_SECTIONS } from "../llm/report-schema.js";
 import { getReportEntry, setReport } from "../sources/report-cache.js";
+import { runLive } from "../agent/run-live.js";
+import { createTrace } from "../agent/trace.js";
 
 // Price quotes load in batches of this many concurrent calls, matched to
 // the shared price gate in price-source.js (max 3 network loads at once,
@@ -237,6 +239,9 @@ async function loadTicker(rawTicker) {
   reportRequestToken += 1;
   reportView = null;
   setAnalysisVisible(true);
+  agentAbort?.abort();
+  agentRequestToken += 1;
+  delete $("agentOutput")?.dataset.agentTouched;
   showBanner("");
   $("loadBtn").disabled = true; $("loadBtn").textContent = "Loading…";
   const panels = ["fundamentals", "returns", "valuation", "peers", "report"];
@@ -268,6 +273,7 @@ async function loadTicker(rawTicker) {
     renderFundamentals();
     renderReturns();
     prefillValuation();
+    if (state.tab === "agent") renderAgent();
     $("emptyState").classList.add("hidden");
     $("companyHeader").classList.remove("hidden");
     if (!pricesOk) {
@@ -1281,6 +1287,116 @@ function bindWatchlistControls() {
   });
 }
 
+// ---------- Agent tab ----------
+let agentAbort = null;
+let agentRunning = false;
+let agentRequestToken = 0;
+
+function setAgentControlsEnabled(enabled) {
+  const question = $("agentQuestion");
+  const run = $("agentRun");
+  const stop = $("agentStop");
+  if (question) question.disabled = !enabled;
+  if (run) run.disabled = !enabled;
+  if (stop) stop.classList.toggle("hidden", !agentRunning);
+}
+
+function renderAgent() {
+  const output = $("agentOutput");
+  if (!output) return;
+  setAgentControlsEnabled(Boolean(state.ticker) && !agentRunning);
+  if (!state.ticker) {
+    output.innerHTML = `<p class="muted">Load a ticker to ask the agent. The model chooses read-only tools; every number in the answer comes from a tool result.</p>`;
+    return;
+  }
+  if (agentRunning || output.dataset.agentTouched) return;
+  output.dataset.agentTouched = "1";
+  output.innerHTML = `<p class="muted">Ask a question above.</p>`;
+}
+
+function appendAgentStep(step) {
+  const container = $("agentSteps");
+  if (!container) return;
+  const el = document.createElement("article");
+  el.className = "agent-step";
+  el.innerHTML = `<h4>Step ${step.index}: ${escapeHtml(step.tool)}</h4>
+    ${step.thought ? `<p class="thought">${escapeHtml(step.thought)}</p>` : ""}
+    <pre>${escapeHtml(JSON.stringify(step.args ?? {}, null, 2))}</pre>
+    ${step.error ? `<div class="error"><pre>${escapeHtml(step.error)}</pre></div>` : `<pre>${escapeHtml(JSON.stringify(step.result ?? null, null, 2))}</pre>`}`;
+  container.append(el);
+}
+
+function downloadAgentTrace(trace) {
+  const blob = new Blob([trace.toMarkdown()], { type: "text/markdown" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "equity-lens-agent-trace.md";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function runAgentQuestion() {
+  const question = $("agentQuestion")?.value.trim();
+  if (!state.ticker || agentRunning) return;
+  if (!question) {
+    $("agentOutput").innerHTML = `<p class="warning">Type a question first.</p>`;
+    return;
+  }
+  const settings = await getSettings();
+  if (!settings.model) {
+    $("agentOutput").innerHTML = `<p class="warning">No local model configured. Set the model name in Settings — for this project: <code>http://localhost:8000/v1/chat/completions</code>, model <code>muse-glimmer-1.5-30b</code> — and make sure the server is running.</p>
+      <div class="row-gap"><button class="btn" type="button" id="agentOpenSettings">Open Settings</button><button class="btn primary" type="button" id="agentRetry">Try again</button></div>`;
+    $("agentOpenSettings")?.addEventListener("click", () => chrome.runtime.openOptionsPage());
+    $("agentRetry")?.addEventListener("click", () => runAgentQuestion());
+    return;
+  }
+  const token = ++agentRequestToken;
+  agentAbort?.abort();
+  agentAbort = new AbortController();
+  agentRunning = true;
+  setAgentControlsEnabled(false);
+  const output = $("agentOutput");
+  output.dataset.agentTouched = "1";
+  output.innerHTML = `<p class="muted">Running…</p><div class="agent-steps" id="agentSteps"></div>`;
+  const trace = createTrace(question);
+  let peerSets = {};
+  try {
+    peerSets = (await loadPeerSets()) ?? {};
+  } catch { /* peer sets are best-effort; tools fail cleanly without them */ }
+  const result = await runLive({
+    question,
+    onStep: (step) => {
+      if (token !== agentRequestToken) return;
+      trace.add(step);
+      appendAgentStep(step);
+    },
+    signal: agentAbort.signal,
+    peerSets,
+    demo: state.demo,
+  });
+  if (token !== agentRequestToken) return;
+  agentRunning = false;
+  setAgentControlsEnabled(Boolean(state.ticker));
+  if (agentAbort.signal.aborted) {
+    output.innerHTML = `<p class="muted">Stopped.</p>`;
+    return;
+  }
+  if (result.final) {
+    trace.finalize(result.final);
+    output.innerHTML = `<h3>Answer</h3>
+      <p class="agent-answer">${escapeHtml(result.final)}</p>
+      ${result.answerWarning ? `<p class="agent-warning">${escapeHtml(result.answerWarning)}</p>` : ""}
+      <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`;
+    $("agentDownloadTrace")?.addEventListener("click", () => downloadAgentTrace(trace));
+    return;
+  }
+  output.innerHTML = `<h3>Agent stopped</h3>
+    <p class="warning">${escapeHtml(result.error ?? "The agent stopped without an answer.")}</p>
+    <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`;
+  $("agentDownloadTrace")?.addEventListener("click", () => downloadAgentTrace(trace));
+}
+
 // ---------- App wiring ----------
 function setTab(name) {
   document.querySelectorAll(".tabs button").forEach((btn) => {
@@ -1289,11 +1405,12 @@ function setTab(name) {
     btn.setAttribute("aria-selected", String(active));
   });
   // Portfolio is not a tab: it lives below the layout and is always visible.
-  for (const p of ["fundamentals", "returns", "valuation", "peers", "report"]) {
+  for (const p of ["fundamentals", "returns", "valuation", "peers", "report", "agent"]) {
     $(`panel-${p}`).classList.toggle("hidden", p !== name);
   }
   if (name === "report" && state.ticker) renderReport();
   if (name === "peers" && state.ticker) renderPeers();
+  if (name === "agent") renderAgent();
   if (name === "valuation" && state.ticker && !$("dcfOutput")) prefillValuation();
 }
 async function init() {
@@ -1316,6 +1433,11 @@ async function init() {
     loadTicker(btn.dataset.quick);
   }));
   document.querySelectorAll(".tabs button").forEach((btn) => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
+  $("agentForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    runAgentQuestion();
+  });
+  $("agentStop").addEventListener("click", () => agentAbort?.abort());
   $("settingsBtn").addEventListener("click", () => {
     if (typeof chrome !== "undefined" && chrome?.runtime?.openOptionsPage) chrome.runtime.openOptionsPage();
     else window.open("options.html", "_blank");
@@ -1326,7 +1448,23 @@ async function init() {
   $("panel-peers").innerHTML = `<div class="skeleton">Load a ticker to compare curated peers.</div>`;
   $("panel-report").innerHTML = `<div class="skeleton">Load a ticker to generate a validated local-LLM research report.</div>`;
   refreshPortfolio();
-  const fromUrl = new URLSearchParams(window.location.search).get("ticker");
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = params.get("ticker");
+  let pendingQuestion = null;
+  try {
+    if (typeof chrome !== "undefined" && chrome?.storage?.local) {
+      const stored = await chrome.storage.local.get("el:pendingScan");
+      const pending = stored?.["el:pendingScan"];
+      if (pending?.question) {
+        pendingQuestion = pending.question;
+        await chrome.storage.local.remove("el:pendingScan");
+      }
+    }
+  } catch { /* the dashboard still works without a pending question */ }
+  const tabParam = params.get("tab");
+  const initialTab = pendingQuestion ? "agent" : (["fundamentals", "returns", "valuation", "peers", "report", "agent"].includes(tabParam) ? tabParam : null);
+  if (initialTab) setTab(initialTab);
+  if (pendingQuestion && $("agentQuestion")) $("agentQuestion").value = pendingQuestion;
   if (fromUrl) { $("tickerInput").value = fromUrl; loadTicker(fromUrl); }
 }
 init();

@@ -67,6 +67,7 @@
   <button role="tab" data-tab="valuation" aria-selected="false">Valuation</button>
   <button role="tab" data-tab="peers" aria-selected="false">Peers</button>
   <button role="tab" data-tab="report" aria-selected="false">Report</button>
+  <button role="tab" data-tab="agent" aria-selected="false">Agent</button>
 </nav>
 
 <div class="layout">
@@ -76,6 +77,21 @@
       <section id="panel-valuation" class="panel hidden"></section>
       <section id="panel-peers" class="panel hidden"></section>
       <section id="panel-report" class="panel hidden"></section>
+      <section id="panel-agent" class="panel hidden">
+        <div class="card panel-card">
+          <h3>Agent</h3>
+          <p class="muted">Ask a question about a company. The local model chooses read-only tools — every number in the answer comes from a tool result.</p>
+          <form id="agentForm" autocomplete="off">
+            <label for="agentQuestion">Question</label>
+            <div class="search-row">
+              <input id="agentQuestion" placeholder="Compare NVDA and AMD on valuation…" maxlength="500" spellcheck="false" aria-label="Agent question">
+              <button class="btn primary" type="submit" id="agentRun">Run agent</button>
+              <button class="btn hidden" type="button" id="agentStop">Stop</button>
+            </div>
+          </form>
+          <div id="agentOutput"></div>
+        </div>
+      </section>
     </main>
 
     <!-- Always visible under the tabs: your holdings track independently of the selected ticker. -->
