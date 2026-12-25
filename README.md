@@ -62,6 +62,41 @@ is shown as unavailable, never partially rendered. See
 measured benchmark. Known limit: traceability proves a number was *supplied*, not
 that the sentence around it is true.
 
+## Agent
+
+The dashboard **Agent** tab is a read-only, tool-using agent over the same
+local model. Ask a question (for example *"Compare NVDA and AMD on valuation
+and say which looks better supported"*) and the model decides which tools to
+call, one at a time, instead of receiving a prebuilt prompt:
+
+- **Tools** (`src/agent/tools.js`, all read-only): `resolve_ticker`,
+  `get_fundamentals`, `get_price_history`, `run_dcf`, and `compare_peers`.
+  Every figure is delegated to the deterministic `src/lib/` modules used by
+  the dashboard; unavailable values come back as `null`, never estimates.
+- **Loop** (`src/agent/loop.js`): at most 8 steps, one retry after an
+  invalid reply, the first tool failure stops the run, and aborting the
+  run stops it. Every step (thought, args, result or error) is shown live
+  and recorded in a downloadable Markdown trace.
+- **Answer check** (`src/agent/answer-check.js`): every number in the final
+  answer must trace to a tool result (the same rule as report validation).
+  An untraced figure keeps the answer visible but adds a warning beside it.
+
+The Agent tab uses the same model settings as reports — set the URL and
+model in **Settings** (for this project
+`http://localhost:8000/v1/chat/completions`, model `muse-glimmer-1.5-30b`).
+With no model configured, or the server unreachable, the tab says so and
+offers a **Try again** button instead of guessing. Demo mode binds the tools
+to the offline fixtures (AAPL/SPY), so the agent also works without a
+network. The popup's **Research this article's companies** button extracts
+the active tab, prefills the Agent tab with a comparison question, and
+opens the dashboard there.
+
+A placeholder trace recorded with a scripted LLM (the model server was
+unreachable at verification time) lives in
+[docs/agent-trace-placeholder.md](docs/agent-trace-placeholder.md); run
+`node scripts/capture-agent-trace.mjs` to regenerate it, or download a live
+trace from the Agent tab once the server is up.
+
 ## Layout
 
 - The analysis **tabs are hidden until a ticker loads** (search bar only on startup), and re-hidden
