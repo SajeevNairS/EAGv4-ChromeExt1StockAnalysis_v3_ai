@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equity Lens</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#0d9488"/><path d="M12 30 L20 22 L27 28 L36 14" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="36" cy="14" r="3" fill="#fbbf24"/></svg>
+  <div><h1>Equity Lens</h1><p>SEC · Stooq · DCF · local LLM reports</p></div>
+</header>
+<p id="demoBadge" class="demo hidden">● Demo data mode</p>
+<form id="searchForm" autocomplete="off">
+  <label for="ticker">Ticker</label>
+  <div class="row">
+    <input id="ticker" placeholder="AAPL" maxlength="10" spellcheck="false">
+    <button type="submit">Analyze</button>
+  </div>
+  <div class="quick">
+    <button type="button" data-quick="AAPL">AAPL</button>
+    <button type="button" data-quick="MSFT">MSFT</button>
+    <button type="button" data-quick="NVDA">NVDA</button>
+    <button type="button" data-quick="SPY">SPY</button>
+    <button type="button" data-quick="SPYM">SPYM</button>
+  </div>
+</form>
+<p class="muted" id="portfolioLine">Portfolio: —</p>
+<section id="alertsSection" class="alerts hidden" aria-live="polite">
+  <h2>Filing alerts <span id="alertsCount" class="alerts-badge"></span></h2>
+  <ul id="alertsList"></ul>
+</section>
+<p class="actions">
+  <button id="scanArticle" type="button">🔍 Scan this article</button>
+</p>
+<p class="muted" id="scanStatus" role="status"></p>
+<p class="actions">
+  <button id="openDashboard" type="button">Open full dashboard</button>
+  <button id="openSettings" type="button">Settings</button>
+</p>
+<footer>Deterministic analysis from SEC filings and Stooq prices. For education only.</footer>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

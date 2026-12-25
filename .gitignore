@@ -1,0 +1,13 @@
+# No build step and zero dependencies, but keep stray artifacts out.
+node_modules/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Generated demo voiceover intermediates (regenerate with demo/generate_voiceover.py)
+demo/audio/
+
+# Local eval config: copy eval/config.example.json to eval/config.json
+eval/config.json

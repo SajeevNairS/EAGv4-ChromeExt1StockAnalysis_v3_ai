@@ -1,0 +1,36 @@
+{
+ "map": {
+  "AAPL": {
+   "cik": "0000320193",
+   "name": "Apple Inc."
+  },
+  "MSFT": {
+   "cik": "0000789019",
+   "name": "Microsoft Corporation"
+  },
+  "GOOGL": {
+   "cik": "0001652044",
+   "name": "Alphabet Inc."
+  },
+  "AMZN": {
+   "cik": "0001018724",
+   "name": "Amazon.com, Inc."
+  },
+  "SPY": {
+   "cik": "0001156351",
+   "name": "SPDR S&P 500 ETF Trust"
+  },
+  "NVDA": {
+   "cik": "0001045815",
+   "name": "NVIDIA Corporation"
+  },
+  "JPM": {
+   "cik": "0000019617",
+   "name": "JPMorgan Chase & Co."
+  },
+  "XOM": {
+   "cik": "0000034088",
+   "name": "Exxon Mobil Corporation"
+  }
+ }
+}

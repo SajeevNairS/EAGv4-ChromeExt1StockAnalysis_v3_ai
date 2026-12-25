@@ -1,0 +1,2470 @@
+[
+  {
+    "id": "f01",
+    "ticker": "NXON",
+    "factSheet": {
+      "ticker": "NXON",
+      "name": "Nexon Dynamics",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 28.4,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 21.6,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 31.2,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 36.5,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 3.4,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 4.82,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 24.1,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 8400000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 28.9,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 1200000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.2,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 28.4,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 31.2,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 36.5,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 8400000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.2,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 212.4,
+        "price": 168.3,
+        "marginOfSafetyPct": 20.8,
+        "scenarios": {
+          "bear": {
+            "fairValue": 176.2,
+            "marginOfSafetyPct": 4.5
+          },
+          "base": {
+            "fairValue": 212.4,
+            "marginOfSafetyPct": 20.8
+          },
+          "bull": {
+            "fairValue": 248.9,
+            "marginOfSafetyPct": 32.4
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 55.4,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 71.2
+      },
+      "returns": {
+        "oneYearPct": 34.2,
+        "threeYearCagrPct": 19.8,
+        "bestMonth": {
+          "month": "Nov",
+          "meanPct": 2.1
+        },
+        "worstMonth": {
+          "month": "Feb",
+          "meanPct": -1.6
+        }
+      },
+      "fingerprint": "f7e83007"
+    },
+    "expectedVerdictBand": "bullish",
+    "notes": "Revenue grew 28.4% with a 31.2% net margin and positive free cash flow, and the base-case fair value sits well above price."
+  },
+  {
+    "id": "f02",
+    "ticker": "QTRM",
+    "factSheet": {
+      "ticker": "QTRM",
+      "name": "Quartermaster Logistics",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 19.7,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 15.9,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 22.8,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 27.4,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 2.1,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 3.15,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 18.3,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 3100000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 21.4,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 2100000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.4,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 19.7,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 22.8,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 27.4,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 3100000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.4,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 96.2,
+        "price": 84.5,
+        "marginOfSafetyPct": 12.2,
+        "scenarios": {
+          "bear": {
+            "fairValue": 81.4,
+            "marginOfSafetyPct": -3.8
+          },
+          "base": {
+            "fairValue": 96.2,
+            "marginOfSafetyPct": 12.2
+          },
+          "bull": {
+            "fairValue": 112.6,
+            "marginOfSafetyPct": 25
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 52.1,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 64.8
+      },
+      "returns": {
+        "oneYearPct": 22.6,
+        "threeYearCagrPct": 14.2,
+        "bestMonth": {
+          "month": "Oct",
+          "meanPct": 1.8
+        },
+        "worstMonth": {
+          "month": "Mar",
+          "meanPct": -1.2
+        }
+      },
+      "fingerprint": "e4d45be1"
+    },
+    "expectedVerdictBand": "bullish",
+    "notes": "Growth of 19.7% and margins above 22% with a 6/6 health score and fair value above price support a buy."
+  },
+  {
+    "id": "f03",
+    "ticker": "HELI",
+    "factSheet": {
+      "ticker": "HELI",
+      "name": "Helios Bio",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 24.9,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 18.7,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 18.4,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 21.9,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 1.9,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 2.41,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 21.4,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 1900000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 16.2,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 980000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.3,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 24.9,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 18.4,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 21.9,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 1900000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.3,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 148.7,
+        "price": 131,
+        "marginOfSafetyPct": 11.9,
+        "scenarios": {
+          "bear": {
+            "fairValue": 121.5,
+            "marginOfSafetyPct": -7.8
+          },
+          "base": {
+            "fairValue": 148.7,
+            "marginOfSafetyPct": 11.9
+          },
+          "bull": {
+            "fairValue": 174.2,
+            "marginOfSafetyPct": 24.8
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 61.7,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 78.4
+      },
+      "returns": {
+        "oneYearPct": 28.9,
+        "threeYearCagrPct": 16.5,
+        "bestMonth": {
+          "month": "Nov",
+          "meanPct": 2.4
+        },
+        "worstMonth": {
+          "month": "Jan",
+          "meanPct": -2
+        }
+      },
+      "fingerprint": "a8a0d9d5"
+    },
+    "expectedVerdictBand": "bullish",
+    "notes": "Revenue growth of 24.9% with an 18.4% net margin and fair value 11.9% above price makes a buy defensible."
+  },
+  {
+    "id": "f04",
+    "ticker": "BRGX",
+    "factSheet": {
+      "ticker": "BRGX",
+      "name": "BrightGrid Energy",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 16.3,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 12.8,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 14.6,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 19.2,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 1.2,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 1.87,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 15.6,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 2600000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 17.9,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 3600000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.6,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 16.3,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 14.6,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 19.2,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 2600000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.6,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 74.3,
+        "price": 66.2,
+        "marginOfSafetyPct": 10.9,
+        "scenarios": {
+          "bear": {
+            "fairValue": 63.1,
+            "marginOfSafetyPct": -4.9
+          },
+          "base": {
+            "fairValue": 74.3,
+            "marginOfSafetyPct": 10.9
+          },
+          "bull": {
+            "fairValue": 86.4,
+            "marginOfSafetyPct": 23.4
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 49.3,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 58.6
+      },
+      "returns": {
+        "oneYearPct": 15.4,
+        "threeYearCagrPct": 11.1,
+        "bestMonth": {
+          "month": "Sep",
+          "meanPct": 1.5
+        },
+        "worstMonth": {
+          "month": "Apr",
+          "meanPct": -1.1
+        }
+      },
+      "fingerprint": "0c597c32"
+    },
+    "expectedVerdictBand": "bullish",
+    "notes": "Steady 16.3% growth, a 14.6% net margin and fair value above price support a constructive verdict."
+  },
+  {
+    "id": "f05",
+    "ticker": "PULS",
+    "factSheet": {
+      "ticker": "PULS",
+      "name": "Pulsar Semiconductors",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 22.6,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 17.4,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 26.1,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 30.8,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 2.6,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 5.34,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 20.2,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 5200000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 24.7,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 1400000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.2,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 22.6,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 26.1,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 30.8,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 5200000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.2,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 188.9,
+        "price": 171.5,
+        "marginOfSafetyPct": 9.2,
+        "scenarios": {
+          "bear": {
+            "fairValue": 158.3,
+            "marginOfSafetyPct": -8.3
+          },
+          "base": {
+            "fairValue": 188.9,
+            "marginOfSafetyPct": 9.2
+          },
+          "bull": {
+            "fairValue": 216.7,
+            "marginOfSafetyPct": 20.9
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 57.8,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 69.3
+      },
+      "returns": {
+        "oneYearPct": 26.1,
+        "threeYearCagrPct": 15.7,
+        "bestMonth": {
+          "month": "Dec",
+          "meanPct": 2
+        },
+        "worstMonth": {
+          "month": "Feb",
+          "meanPct": -1.4
+        }
+      },
+      "fingerprint": "14449514"
+    },
+    "expectedVerdictBand": "bullish",
+    "notes": "22.6% revenue growth, a 26.1% net margin and a 6/6 health score with fair value above price support a buy."
+  },
+  {
+    "id": "f06",
+    "ticker": "DRGN",
+    "factSheet": {
+      "ticker": "DRGN",
+      "name": "Dragonfly Retail",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": -8.4,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": -5.2,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": -3.2,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": -1.8,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": -2.4,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": -0.62,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": -38.1,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": -420000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": -4.1,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 4800000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 1.8,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 0,
+        "total": 6,
+        "label": "weak",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": -8.4,
+            "passed": false
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": -3.2,
+            "passed": false
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": -1.8,
+            "passed": false
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": -420000000,
+            "passed": false
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 1.8,
+            "passed": false
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": -1,
+            "passed": false
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 18.6,
+        "price": 27.4,
+        "marginOfSafetyPct": -47.3,
+        "scenarios": {
+          "bear": {
+            "fairValue": 14.2,
+            "marginOfSafetyPct": -93
+          },
+          "base": {
+            "fairValue": 18.6,
+            "marginOfSafetyPct": -47.3
+          },
+          "bull": {
+            "fairValue": 22.9,
+            "marginOfSafetyPct": -19.7
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 38.2,
+        "aboveMa50": false,
+        "aboveMa200": false,
+        "rangePositionPct": 24.6
+      },
+      "returns": {
+        "oneYearPct": -21.3,
+        "threeYearCagrPct": -9.4,
+        "bestMonth": {
+          "month": "Jun",
+          "meanPct": 0.9
+        },
+        "worstMonth": {
+          "month": "Oct",
+          "meanPct": -3.2
+        }
+      },
+      "fingerprint": "93f7871f"
+    },
+    "expectedVerdictBand": "bearish",
+    "notes": "Revenue fell 8.4%, net margin is negative and free cash flow is negative, with fair value well below price."
+  },
+  {
+    "id": "f07",
+    "ticker": "STAL",
+    "factSheet": {
+      "ticker": "STAL",
+      "name": "StalePeak Foods",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": -2.1,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": -0.8,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 4.1,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 6.3,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": -1.1,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 0.84,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": -6.5,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 180000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 5.2,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 2900000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 1.1,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 2,
+        "total": 6,
+        "label": "weak",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": -2.1,
+            "passed": false
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 4.1,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 6.3,
+            "passed": false
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 180000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 1.1,
+            "passed": false
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": -1,
+            "passed": false
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 41.2,
+        "price": 52.8,
+        "marginOfSafetyPct": -28.2,
+        "scenarios": {
+          "bear": {
+            "fairValue": 35.7,
+            "marginOfSafetyPct": -47.9
+          },
+          "base": {
+            "fairValue": 41.2,
+            "marginOfSafetyPct": -28.2
+          },
+          "bull": {
+            "fairValue": 47.9,
+            "marginOfSafetyPct": -10.2
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 44.6,
+        "aboveMa50": false,
+        "aboveMa200": true,
+        "rangePositionPct": 41.9
+      },
+      "returns": {
+        "oneYearPct": -7.8,
+        "threeYearCagrPct": -2.3,
+        "bestMonth": {
+          "month": "May",
+          "meanPct": 1.1
+        },
+        "worstMonth": {
+          "month": "Nov",
+          "meanPct": -2.4
+        }
+      },
+      "fingerprint": "25f22028"
+    },
+    "expectedVerdictBand": "bearish",
+    "notes": "Revenue declined 2.1%, debt to equity exceeds 1 and fair value is below price, so caution or avoid is defensible."
+  },
+  {
+    "id": "f08",
+    "ticker": "CRMB",
+    "factSheet": {
+      "ticker": "CRMB",
+      "name": "Crumble Media",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": -11.7,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": -7.9,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": -6.8,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": -4.9,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": -3.1,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": -1.15,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": -52.3,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": -960000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": -9.6,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 6100000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 2.3,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 0,
+        "total": 6,
+        "label": "weak",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": -11.7,
+            "passed": false
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": -6.8,
+            "passed": false
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": -4.9,
+            "passed": false
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": -960000000,
+            "passed": false
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 2.3,
+            "passed": false
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": -1,
+            "passed": false
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 9.8,
+        "price": 16.3,
+        "marginOfSafetyPct": -66.3,
+        "scenarios": {
+          "bear": {
+            "fairValue": 7.1,
+            "marginOfSafetyPct": -129.6
+          },
+          "base": {
+            "fairValue": 9.8,
+            "marginOfSafetyPct": -66.3
+          },
+          "bull": {
+            "fairValue": 12.4,
+            "marginOfSafetyPct": -31.5
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 33.9,
+        "aboveMa50": false,
+        "aboveMa200": false,
+        "rangePositionPct": 18.2
+      },
+      "returns": {
+        "oneYearPct": -34.5,
+        "threeYearCagrPct": -14.2,
+        "bestMonth": {
+          "month": "Aug",
+          "meanPct": 1.2
+        },
+        "worstMonth": {
+          "month": "Sep",
+          "meanPct": -4.1
+        }
+      },
+      "fingerprint": "24eb7097"
+    },
+    "expectedVerdictBand": "bearish",
+    "notes": "Revenue fell 11.7% with a negative net margin, negative free cash flow and a 0/6 health score."
+  },
+  {
+    "id": "f09",
+    "ticker": "VLTN",
+    "factSheet": {
+      "ticker": "VLTN",
+      "name": "Voltine Autos",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": -4.6,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": -2.4,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 1.2,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 3.1,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": -1.7,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 0.33,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": -22.8,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": -210000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": -1.9,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 7400000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 1.5,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 1,
+        "total": 6,
+        "label": "weak",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": -4.6,
+            "passed": false
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 1.2,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 3.1,
+            "passed": false
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": -210000000,
+            "passed": false
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 1.5,
+            "passed": false
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": -1,
+            "passed": false
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 33.5,
+        "price": 41.9,
+        "marginOfSafetyPct": -25.1,
+        "scenarios": {
+          "bear": {
+            "fairValue": 28.4,
+            "marginOfSafetyPct": -47.5
+          },
+          "base": {
+            "fairValue": 33.5,
+            "marginOfSafetyPct": -25.1
+          },
+          "bull": {
+            "fairValue": 38.6,
+            "marginOfSafetyPct": -8.5
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 41.5,
+        "aboveMa50": false,
+        "aboveMa200": false,
+        "rangePositionPct": 29.7
+      },
+      "returns": {
+        "oneYearPct": -12.6,
+        "threeYearCagrPct": -4.1,
+        "bestMonth": {
+          "month": "Jul",
+          "meanPct": 1.3
+        },
+        "worstMonth": {
+          "month": "Oct",
+          "meanPct": -3
+        }
+      },
+      "fingerprint": "26a856fd"
+    },
+    "expectedVerdictBand": "bearish",
+    "notes": "Revenue fell 4.6%, free cash flow is negative and leverage is high with fair value below price."
+  },
+  {
+    "id": "f10",
+    "ticker": "OLDW",
+    "factSheet": {
+      "ticker": "OLDW",
+      "name": "OldWorld Paper",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 0.8,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 0.4,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 2.4,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 5.2,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": -0.6,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 0.48,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 2.1,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 95000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 2.7,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 1800000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 1.1,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 3,
+        "total": 6,
+        "label": "mixed",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 0.8,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 2.4,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 5.2,
+            "passed": false
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 95000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 1.1,
+            "passed": false
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": -1,
+            "passed": false
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 24.1,
+        "price": 29.6,
+        "marginOfSafetyPct": -22.8,
+        "scenarios": {
+          "bear": {
+            "fairValue": 20.3,
+            "marginOfSafetyPct": -45.8
+          },
+          "base": {
+            "fairValue": 24.1,
+            "marginOfSafetyPct": -22.8
+          },
+          "bull": {
+            "fairValue": 27.8,
+            "marginOfSafetyPct": -6.5
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 47.2,
+        "aboveMa50": true,
+        "aboveMa200": false,
+        "rangePositionPct": 45.1
+      },
+      "returns": {
+        "oneYearPct": -4.2,
+        "threeYearCagrPct": -1.6,
+        "bestMonth": {
+          "month": "Apr",
+          "meanPct": 1
+        },
+        "worstMonth": {
+          "month": "Dec",
+          "meanPct": -1.9
+        }
+      },
+      "fingerprint": "cb4ca967"
+    },
+    "expectedVerdictBand": "bearish",
+    "notes": "Growth is near zero, margins are thin, leverage exceeds 1 and fair value is below price."
+  },
+  {
+    "id": "f11",
+    "ticker": "MBLN",
+    "factSheet": {
+      "ticker": "MBLN",
+      "name": "Meridian Bank",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 4.2,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 3.9,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 12.3,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 15.1,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 0.4,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 2.12,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 4.8,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 1400000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 13.6,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 4100000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.9,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 4.2,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 12.3,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 15.1,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 1400000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.9,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 118.4,
+        "price": 121.7,
+        "marginOfSafetyPct": -2.8,
+        "scenarios": {
+          "bear": {
+            "fairValue": 102.8,
+            "marginOfSafetyPct": -18.4
+          },
+          "base": {
+            "fairValue": 118.4,
+            "marginOfSafetyPct": -2.8
+          },
+          "bull": {
+            "fairValue": 134.5,
+            "marginOfSafetyPct": 9.5
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 50.6,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 55.3
+      },
+      "returns": {
+        "oneYearPct": 6.4,
+        "threeYearCagrPct": 5.2,
+        "bestMonth": {
+          "month": "Feb",
+          "meanPct": 1.2
+        },
+        "worstMonth": {
+          "month": "Aug",
+          "meanPct": -1.5
+        }
+      },
+      "fingerprint": "6df32bec"
+    },
+    "expectedVerdictBand": "neutral",
+    "notes": "Growth of 4.2% and a 12.3% net margin are solid but fair value sits slightly below price, so hold is defensible."
+  },
+  {
+    "id": "f12",
+    "ticker": "TMPL",
+    "factSheet": {
+      "ticker": "TMPL",
+      "name": "Temple Retail",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 6.8,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 5.6,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 8.9,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 11.6,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 0.7,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 1.54,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 7.2,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 640000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 9.1,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 1500000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.7,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 6.8,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 8.9,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 11.6,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 640000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.7,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 58.9,
+        "price": 57.4,
+        "marginOfSafetyPct": 2.5,
+        "scenarios": {
+          "bear": {
+            "fairValue": 51.2,
+            "marginOfSafetyPct": -12.1
+          },
+          "base": {
+            "fairValue": 58.9,
+            "marginOfSafetyPct": 2.5
+          },
+          "bull": {
+            "fairValue": 66.8,
+            "marginOfSafetyPct": 14.1
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 53.1,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 61.4
+      },
+      "returns": {
+        "oneYearPct": 9.3,
+        "threeYearCagrPct": 6.8,
+        "bestMonth": {
+          "month": "Nov",
+          "meanPct": 1.6
+        },
+        "worstMonth": {
+          "month": "Jan",
+          "meanPct": -1.8
+        }
+      },
+      "fingerprint": "9e3414da"
+    },
+    "expectedVerdictBand": "neutral",
+    "notes": "Modest 6.8% growth with mid-single-digit margins and fair value close to price makes hold defensible."
+  },
+  {
+    "id": "f13",
+    "ticker": "ORBT",
+    "factSheet": {
+      "ticker": "ORBT",
+      "name": "Orbital Freight",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 11.4,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 8.9,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 9.7,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 13.2,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 1,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 1.98,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 10.6,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 780000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 11.8,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 2600000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 1,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 5,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 11.4,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 9.7,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 13.2,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 780000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 1,
+            "passed": false
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 44.6,
+        "price": 46.1,
+        "marginOfSafetyPct": -3.4,
+        "scenarios": {
+          "bear": {
+            "fairValue": 38.9,
+            "marginOfSafetyPct": -18.5
+          },
+          "base": {
+            "fairValue": 44.6,
+            "marginOfSafetyPct": -3.4
+          },
+          "bull": {
+            "fairValue": 50.7,
+            "marginOfSafetyPct": 9.1
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 56.2,
+        "aboveMa50": true,
+        "aboveMa200": false,
+        "rangePositionPct": 58.1
+      },
+      "returns": {
+        "oneYearPct": 12.7,
+        "threeYearCagrPct": 8.4,
+        "bestMonth": {
+          "month": "Oct",
+          "meanPct": 1.9
+        },
+        "worstMonth": {
+          "month": "Mar",
+          "meanPct": -2.1
+        }
+      },
+      "fingerprint": "80fa8c3e"
+    },
+    "expectedVerdictBand": "neutral",
+    "notes": "Growth of 11.4% is offset by a 9.7% net margin and leverage just above 1, with fair value below price."
+  },
+  {
+    "id": "f14",
+    "ticker": "FERN",
+    "factSheet": {
+      "ticker": "FERN",
+      "name": "Fernway Pharma",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 9.1,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 7.3,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 13.8,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 17.4,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 0.9,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 2.67,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 8.9,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 1100000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 14.5,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 1900000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.7,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 9.1,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 13.8,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 17.4,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 1100000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.7,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 132,
+        "price": 126.3,
+        "marginOfSafetyPct": 4.3,
+        "scenarios": {
+          "bear": {
+            "fairValue": 114.6,
+            "marginOfSafetyPct": -10.2
+          },
+          "base": {
+            "fairValue": 132,
+            "marginOfSafetyPct": 4.3
+          },
+          "bull": {
+            "fairValue": 149.8,
+            "marginOfSafetyPct": 15.7
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 51.4,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 54.7
+      },
+      "returns": {
+        "oneYearPct": 10.8,
+        "threeYearCagrPct": 7.9,
+        "bestMonth": {
+          "month": "Sep",
+          "meanPct": 1.4
+        },
+        "worstMonth": {
+          "month": "Feb",
+          "meanPct": -1.7
+        }
+      },
+      "fingerprint": "707b68ac"
+    },
+    "expectedVerdictBand": "neutral",
+    "notes": "9.1% growth and a 13.8% net margin are positive but fair value is only slightly above price, so hold is defensible."
+  },
+  {
+    "id": "f15",
+    "ticker": "GRDN",
+    "factSheet": {
+      "ticker": "GRDN",
+      "name": "Gardenway Grocers",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 3.7,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 3.1,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 5.6,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 8.4,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 0.3,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 1.12,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 4.2,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 410000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 6.9,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 1200000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.8,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 5,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 3.7,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 5.6,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 8.4,
+            "passed": false
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 410000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.8,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 36.8,
+        "price": 38.2,
+        "marginOfSafetyPct": -3.8,
+        "scenarios": {
+          "bear": {
+            "fairValue": 31.5,
+            "marginOfSafetyPct": -21.3
+          },
+          "base": {
+            "fairValue": 36.8,
+            "marginOfSafetyPct": -3.8
+          },
+          "bull": {
+            "fairValue": 42.3,
+            "marginOfSafetyPct": 9.7
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 48.9,
+        "aboveMa50": false,
+        "aboveMa200": true,
+        "rangePositionPct": 47.8
+      },
+      "returns": {
+        "oneYearPct": 3.1,
+        "threeYearCagrPct": 2.6,
+        "bestMonth": {
+          "month": "Jun",
+          "meanPct": 1.1
+        },
+        "worstMonth": {
+          "month": "Nov",
+          "meanPct": -1.6
+        }
+      },
+      "fingerprint": "f6d7f46e"
+    },
+    "expectedVerdictBand": "neutral",
+    "notes": "Slow 3.7% growth and a 5.6% net margin with thin valuation headroom make hold the defensible call."
+  },
+  {
+    "id": "f16",
+    "ticker": "LUMN",
+    "factSheet": {
+      "ticker": "LUMN",
+      "name": "Lumen Utilities",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 5.3,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 4.6,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 11.9,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 16.8,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 0.5,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 2.89,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 5.7,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 1600000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 15.2,
+          "unit": "percent"
+        },
+        "net_debt": {
+          "value": 5200000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 1,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 5.3,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 11.9,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 16.8,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 1600000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 1,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 52.4,
+        "price": 53.9,
+        "marginOfSafetyPct": -2.9,
+        "scenarios": {
+          "bear": {
+            "fairValue": 46.8,
+            "marginOfSafetyPct": -15.2
+          },
+          "base": {
+            "fairValue": 52.4,
+            "marginOfSafetyPct": -2.9
+          },
+          "bull": {
+            "fairValue": 58.6,
+            "marginOfSafetyPct": 8
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 49.8,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 52.4
+      },
+      "returns": {
+        "oneYearPct": 5.9,
+        "threeYearCagrPct": 4.8,
+        "bestMonth": {
+          "month": "Aug",
+          "meanPct": 1.3
+        },
+        "worstMonth": {
+          "month": "Apr",
+          "meanPct": -1.4
+        }
+      },
+      "fingerprint": "43a5a691"
+    },
+    "expectedVerdictBand": "neutral",
+    "notes": "5.3% growth with healthy margins but leverage near 1 and fair value below price supports hold."
+  },
+  {
+    "id": "f17",
+    "ticker": "KEST",
+    "factSheet": {
+      "ticker": "KEST",
+      "name": "Kestrel Aerospace",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 12.8,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 9.6,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 10.4,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 14.1,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 1.1,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 1.76,
+          "unit": "usd"
+        },
+        "free_cash_flow": {
+          "value": 920000000,
+          "unit": "usd"
+        },
+        "net_debt": {
+          "value": 2400000000,
+          "unit": "usd"
+        },
+        "debt_to_equity": {
+          "value": 0.9,
+          "unit": "ratio"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 12.8,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 10.4,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 14.1,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 920000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.9,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 88.1,
+        "price": 84.7,
+        "marginOfSafetyPct": 3.9,
+        "scenarios": {
+          "bear": {
+            "fairValue": 76.3,
+            "marginOfSafetyPct": -11
+          },
+          "base": {
+            "fairValue": 88.1,
+            "marginOfSafetyPct": 3.9
+          },
+          "bull": {
+            "fairValue": 100.4,
+            "marginOfSafetyPct": 15.6
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 54.7,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 60.9
+      },
+      "returns": {
+        "oneYearPct": 14.2,
+        "threeYearCagrPct": 9.8,
+        "bestMonth": {
+          "month": "Oct",
+          "meanPct": 1.7
+        },
+        "worstMonth": {
+          "month": "May",
+          "meanPct": -1.9
+        }
+      },
+      "fingerprint": "84ff7685"
+    },
+    "expectedVerdictBand": "neutral",
+    "notes": "12.8% growth with a 10.4% net margin, but eps growth and FCF margin are unavailable and fair value is only slightly above price."
+  },
+  {
+    "id": "f18",
+    "ticker": "DUNE",
+    "factSheet": {
+      "ticker": "DUNE",
+      "name": "Dune Software",
+      "fiscalYear": 2025,
+      "metrics": {
+        "revenue_growth_yoy": {
+          "value": 14.2,
+          "unit": "percent"
+        },
+        "revenue_cagr_3y": {
+          "value": 11.4,
+          "unit": "percent"
+        },
+        "net_margin": {
+          "value": 19.6,
+          "unit": "percent"
+        },
+        "operating_margin": {
+          "value": 23.5,
+          "unit": "percent"
+        },
+        "operating_margin_change_pp": {
+          "value": 1.4,
+          "unit": "percent"
+        },
+        "eps_diluted": {
+          "value": 3.71,
+          "unit": "usd"
+        },
+        "eps_growth_yoy": {
+          "value": 13.8,
+          "unit": "percent"
+        },
+        "free_cash_flow": {
+          "value": 2200000000,
+          "unit": "usd"
+        },
+        "fcf_margin": {
+          "value": 21.3,
+          "unit": "percent"
+        }
+      },
+      "health": {
+        "score": 6,
+        "total": 6,
+        "label": "healthy",
+        "criteria": [
+          {
+            "name": "Revenue growth",
+            "threshold": "> 0%",
+            "actual": 14.2,
+            "passed": true
+          },
+          {
+            "name": "Net margin",
+            "threshold": "> 0%",
+            "actual": 19.6,
+            "passed": true
+          },
+          {
+            "name": "Operating margin",
+            "threshold": "> 10%",
+            "actual": 23.5,
+            "passed": true
+          },
+          {
+            "name": "Free cash flow",
+            "threshold": "> 0",
+            "actual": 2200000000,
+            "passed": true
+          },
+          {
+            "name": "Debt to equity",
+            "threshold": "< 1",
+            "actual": 0.6,
+            "passed": true
+          },
+          {
+            "name": "Net margin improving",
+            "threshold": "improving",
+            "actual": 1,
+            "passed": true
+          }
+        ]
+      },
+      "dcf": {
+        "fairValue": 104.6,
+        "price": 101.2,
+        "marginOfSafetyPct": 3.3,
+        "scenarios": {
+          "bear": {
+            "fairValue": 90.7,
+            "marginOfSafetyPct": -11.6
+          },
+          "base": {
+            "fairValue": 104.6,
+            "marginOfSafetyPct": 3.3
+          },
+          "bull": {
+            "fairValue": 118.9,
+            "marginOfSafetyPct": 14.9
+          }
+        }
+      },
+      "technicals": {
+        "rsi": 58.9,
+        "aboveMa50": true,
+        "aboveMa200": true,
+        "rangePositionPct": 66.2
+      },
+      "returns": {
+        "oneYearPct": 17.5,
+        "threeYearCagrPct": 12.1,
+        "bestMonth": {
+          "month": "Nov",
+          "meanPct": 2.2
+        },
+        "worstMonth": {
+          "month": "Mar",
+          "meanPct": -2.2
+        }
+      },
+      "fingerprint": "f40e2caf"
+    },
+    "expectedVerdictBand": "neutral",
+    "notes": "14.2% growth and a 19.6% net margin are strong, but debt data is unavailable and fair value is only slightly above price."
+  }
+]

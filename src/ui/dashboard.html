@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equity Lens — Stock Analytics</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#0d9488"/><path d="M12 30 L20 22 L27 28 L36 14" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="36" cy="14" r="3" fill="#fbbf24"/></svg>
+    <div><h1>Equity Lens</h1><p>SEC fundamentals · Stooq prices · DCF valuation · validated local-LLM reports</p></div>
+  </div>
+  <div class="top-actions">
+    <span id="demoBadge" class="badge demo hidden">● Demo data</span>
+    <span id="sourceBadge" class="badge live">● Live data</span>
+    <button id="settingsBtn" class="btn ghost" type="button">⚙ Settings</button>
+  </div>
+</header>
+
+<div class="page">
+  <div class="content">
+<section class="searchbar card">
+  <form id="tickerForm" autocomplete="off">
+    <label for="tickerInput">Ticker</label>
+    <div class="search-row">
+      <input id="tickerInput" name="ticker" placeholder="AAPL" maxlength="10" spellcheck="false" aria-label="Stock ticker">
+      <button class="btn primary" type="submit" id="loadBtn">Load analysis</button>
+    </div>
+    <div class="quick">
+      <span>Try:</span>
+      <button type="button" data-quick="AAPL">AAPL</button>
+      <button type="button" data-quick="MSFT">MSFT</button>
+      <button type="button" data-quick="NVDA">NVDA</button>
+      <button type="button" data-quick="SPY">SPY</button>
+      <button type="button" data-quick="SPYM">SPYM</button>
+    </div>
+  </form>
+  <aside class="search-note">
+    <strong>How it works</strong>
+    <p>Enter any US ticker. Equity Lens reads SEC XBRL filings and daily Stooq prices, then computes growth, margins, returns, technicals and a hand-adjustable DCF — entirely in your browser.</p>
+    <p class="muted">Missing data is always shown as <em>Unavailable</em> with its reason — never as zero.</p>
+  </aside>
+</section>
+
+<div id="banner" class="banner hidden" role="alert"></div>
+
+<section id="companyHeader" class="company card hidden">
+  <div class="company-main">
+    <div>
+      <p class="eyebrow" id="coTicker">—</p>
+      <h2 id="coName">—</h2>
+      <p class="muted" id="coMeta">—</p>
+    </div>
+    <div class="price-block">
+      <p class="price" id="coPrice">—</p>
+      <p class="muted" id="coPriceMeta">—</p>
+    </div>
+  </div>
+  <div id="coChips" class="chips"></div>
+</section>
+
+<nav id="tabsNav" class="tabs hidden" role="tablist" aria-label="Analysis sections">
+  <button role="tab" data-tab="fundamentals" class="active" aria-selected="true">Fundamentals</button>
+  <button role="tab" data-tab="returns" aria-selected="false">Returns</button>
+  <button role="tab" data-tab="valuation" aria-selected="false">Valuation</button>
+  <button role="tab" data-tab="peers" aria-selected="false">Peers</button>
+  <button role="tab" data-tab="report" aria-selected="false">Report</button>
+</nav>
+
+<div class="layout">
+    <main id="mainPanels" class="hidden">
+      <section id="panel-fundamentals" class="panel"></section>
+      <section id="panel-returns" class="panel hidden"></section>
+      <section id="panel-valuation" class="panel hidden"></section>
+      <section id="panel-peers" class="panel hidden"></section>
+      <section id="panel-report" class="panel hidden"></section>
+    </main>
+
+    <!-- Always visible under the tabs: your holdings track independently of the selected ticker. -->
+    <section id="panel-portfolio" class="panel"></section>
+</div>
+
+  <aside id="watchlistSidebar" class="watchlist-sidebar card" aria-label="Watchlist">
+    <div class="wl-head">
+      <h2>Watchlists</h2>
+      <select id="watchlistListSelect" aria-label="Watchlist name">
+        <option value="my-list">My list</option>
+      </select>
+    </div>
+    <form id="watchlistAddForm" class="wl-add">
+      <input id="watchlistAddInput" type="text" placeholder="Ticker (e.g. AAPL)" maxlength="10" spellcheck="false" aria-label="Watchlist ticker">
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+    <div class="wl-controls">
+      <button class="btn small" id="watchlistImportBtn" type="button">📥 Import CSV</button>
+      <button class="btn small" id="watchlistTemplateBtn" type="button">Template</button>
+      <button class="btn small" id="watchlistRefreshBtn" type="button">↻ Refresh</button>
+      <input type="file" id="watchlistImportFile" accept=".csv,text/csv" hidden>
+    </div>
+    <div class="wl-count-row">
+      <span id="watchlistCountLabel">0 Total</span>
+      <button class="wl-toggle" id="watchlistToggleBtn" type="button" aria-expanded="true">Show less ▾</button>
+    </div>
+    <div id="watchlistList" class="wl-list"></div>
+    <p class="muted wl-foot">Latest daily close vs previous close · 7-day trend · prices from Stooq / Yahoo fallback</p>
+
+    <div class="movers">
+      <div class="movers-head"><h3>Market movers</h3><button class="btn small" id="moversRefreshBtn" type="button">↻ Refresh</button></div>
+      <p class="muted movers-note">Top 5 each · latest daily close vs prior close · liquid US stocks &amp; ETFs</p>
+      <h4 class="movers-title">📈 Top gainers</h4>
+      <ol id="moversGainers" class="movers-list"><li class="muted mover-empty">Loading…</li></ol>
+      <h4 class="movers-title">📉 Top losers</h4>
+      <ol id="moversLosers" class="movers-list"><li class="muted mover-empty">Loading…</li></ol>
+      <h4 class="movers-title">🔥 Most active</h4>
+      <ol id="moversActive" class="movers-list"><li class="muted mover-empty">Loading…</li></ol>
+    </div>
+  </aside>
+</div>
+
+<section id="emptyState" class="empty card">
+  <h2>Research any company in seconds</h2>
+  <p class="muted">Load a ticker above to see fundamentals from SEC filings, a return heatmap, technical position, a DCF you can stress-test, and a curated peer comparison.</p>
+  <div class="steps">
+    <div><b>1</b><span><strong>Fundamentals</strong><br>Revenue, margins, EPS and free cash flow by fiscal year</span></div>
+    <div><b>2</b><span><strong>Returns</strong><br>Daily, yearly and monthly seasonality from prices</span></div>
+    <div><b>3</b><span><strong>Valuation</strong><br>Two-stage DCF, scenarios and a sensitivity grid</span></div>
+  </div>
+</section>
+
+<footer>
+  <p>Sources: <a href="https://www.sec.gov/files/company_tickers.json" target="_blank" rel="noopener">SEC company tickers</a> · <a href="https://data.sec.gov" target="_blank" rel="noopener">SEC XBRL</a> · <a href="https://stooq.com" target="_blank" rel="noopener">Stooq</a>. Peer sets are curated by hand, not discovered. The Report tab uses a local model (Ollama / LM Studio) and every number in it must trace to the deterministic fact sheet.</p>
+  <p class="muted">For education only — not investment advice. Data is cached locally (prices 6h, SEC 12–24h) and can be cleared in Settings.</p>
+</footer>
+</div>
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>
