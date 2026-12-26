@@ -104,11 +104,13 @@ network. The popup's **Research this article's companies** button extracts
 the active tab, prefills the Agent tab with a comparison question, and
 opens the dashboard there.
 
-A placeholder trace recorded with a scripted LLM (the model server was
-unreachable at verification time) lives in
-[docs/agent-trace-placeholder.md](docs/agent-trace-placeholder.md); run
-`node scripts/capture-agent-trace.mjs` to regenerate it, or download a live
-trace from the Agent tab once the server is up.
+A live trace from the local model (`muse-glimmer-1.5-30b` at
+`http://127.0.0.1:8000/v1/`, including a `clarify` pause and resume) lives in
+[docs/agent-trace-live.md](docs/agent-trace-live.md). Re-capture it with
+`node scripts/live-verify.mjs clarify --out docs/agent-trace-live.md` (the
+same script runs the full live verification suite), or download a trace
+from the Agent tab. `node scripts/capture-agent-trace.mjs` still produces
+a scripted-LLM example trace when the server is down.
 
 ## Layout
 

@@ -1,10 +1,10 @@
 // scripts/capture-agent-trace.mjs — run a scripted agent session through the
 // real runLive() + createTrace() and print the Markdown trace to stdout.
 // Use it when the local model server is down, or to sanity-check the trace
-// format without a live model. Live runs replace this with the trace
-// downloaded from the dashboard Agent tab.
+// format without a live model. The committed live trace is
+// docs/agent-trace-live.md (scripts/live-verify.mjs clarify --out ...).
 //
-//   node scripts/capture-agent-trace.mjs > docs/agent-trace-placeholder.md
+//   node scripts/capture-agent-trace.mjs > /tmp/agent-trace-scripted.md
 import { runLive } from "../src/agent/run-live.js";
 import { createTrace } from "../src/agent/trace.js";
 
