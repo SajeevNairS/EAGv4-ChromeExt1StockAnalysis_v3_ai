@@ -53,14 +53,6 @@ const baseDeps = () => ({
   fetchPrices: async () => ({ ok: true, candles: makeCandles("2024-01-01", "2024-12-31", (i) => 100 + i) }),
 });
 
-test("registry: twelve read-only tools, prompt list names each", () => {
-  assert.equal(TOOLS.length, 12);
-  assert.deepEqual(TOOLS.map((t) => t.name), ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity"]);
-  assert.equal(assertReadOnly(), true);
-  const prompt = toolListForPrompt();
-  for (const name of TOOLS.map((t) => t.name)) assert.match(prompt, new RegExp(name));
-});
-
 test("runTool: unknown tool names the available tools", async () => {
   const res = await runTool("teleport", {}, {});
   assert.equal(res.ok, false);
@@ -437,6 +429,118 @@ test("get_dcf_sensitivity: base refusal and malformed axes are typed errors", as
   const missing = await runTool("get_dcf_sensitivity", { ticker: "AAPL", fcfBase: 10000 }, {});
   assert.equal(missing.ok, false);
   assert.match(missing.error, /shares, netDebt, growth, discountRate/);
+});
+
+test("registry: fourteen read-only tools, prompt list names each", () => {
+  assert.equal(TOOLS.length, 14);
+  assert.deepEqual(TOOLS.map((t) => t.name), ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity", "compare_companies", "compare_dcfs"]);
+  assert.equal(assertReadOnly(), true);
+  const prompt = toolListForPrompt();
+  for (const name of TOOLS.map((t) => t.name)) assert.match(prompt, new RegExp(name));
+});
+
+test("compare_companies: fundamentals side by side, normalized and deduped", async () => {
+  const res = await runTool("compare_companies", { tickers: ["nvda", "NVDA", " amd "] }, baseDeps());
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.result.tickers, ["NVDA", "AMD"]);
+  assert.equal(res.result.count, 2);
+  assert.equal(res.result.availableCount, 2);
+  const [nvda, amd] = res.result.rows;
+  assert.equal(nvda.cik, "0001045815");
+  assert.equal(nvda.available, true);
+  assert.equal(nvda.priceOnly, false);
+  assert.equal(nvda.latestClose, 465);
+  assert.equal(nvda.latestDate, "2024-12-31");
+  assert.equal(nvda.metrics.revenue_growth_yoy, 5.3);
+  assert.equal(nvda.health.total, 6);
+  assert.equal(amd.name, "Advanced Micro Devices, Inc.");
+  assert.equal(amd.error, null);
+});
+
+test("compare_companies: one bad company degrades to a per-row error", async () => {
+  const deps = {
+    ...baseDeps(),
+    assembleFundamentals: async (cik) => (cik === "0000002488" ? { ok: false } : fakeFundamentals()),
+  };
+  const res = await runTool("compare_companies", { tickers: ["NVDA", "AMD"] }, deps);
+  assert.equal(res.ok, true);
+  assert.equal(res.result.availableCount, 1);
+  assert.equal(res.result.rows[1].available, false);
+  assert.match(res.result.rows[1].error, /No SEC fundamentals were returned for AMD/);
+  assert.equal(res.result.rows[1].latestClose, 465);
+});
+
+test("compare_companies: a traded symbol without SEC filings is a price-only row", async () => {
+  const res = await runTool("compare_companies", { tickers: ["NVDA", "SPYM"] }, baseDeps());
+  assert.equal(res.ok, true);
+  const spy = res.result.rows[1];
+  assert.equal(spy.priceOnly, true);
+  assert.equal(spy.available, false);
+  assert.equal(spy.cik, null);
+  assert.equal(spy.latestClose, 465);
+  assert.match(spy.error, /Price-only symbol/);
+});
+
+test("compare_companies: fails only when no row has fundamentals", async () => {
+  const deps = { ...baseDeps(), assembleFundamentals: async () => ({ ok: false }), fetchPrices: async () => ({ ok: false }) };
+  const res = await runTool("compare_companies", { tickers: ["NVDA", "AMD"] }, deps);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /No usable fundamentals were returned for any of NVDA, AMD/);
+});
+
+test("compare_companies: needs 2-4 distinct tickers and a ticker map source", async () => {
+  for (const tickers of [["NVDA"], ["NVDA", "AMD", "INTC", "MSFT", "AAPL"], "NVDA", []]) {
+    const res = await runTool("compare_companies", { tickers }, baseDeps());
+    assert.equal(res.ok, false);
+    assert.match(res.error, /between 2 and 4 distinct tickers/);
+  }
+  const noMap = await runTool("compare_companies", { tickers: ["NVDA", "AMD"] }, {});
+  assert.equal(noMap.ok, false);
+  assert.match(noMap.error, /No ticker map source is configured/);
+});
+
+test("compare_dcfs: shared assumptions, inputs pulled from fundamentals and prices", async () => {
+  const res = await runTool("compare_dcfs", { tickers: ["NVDA", "AMD"], growth: 8, discountRate: 10 }, baseDeps());
+  assert.equal(res.ok, true);
+  assert.equal(res.result.count, 2);
+  assert.equal(res.result.growth, 8);
+  assert.equal(res.result.discountRate, 10);
+  assert.equal(res.result.terminalGrowth, TERMINAL_GROWTH);
+  for (const company of res.result.companies) {
+    assert.equal(company.ok, true);
+    assert.ok(Number.isFinite(company.fairValue));
+    assert.ok(Number.isFinite(company.marginOfSafetyPct));
+    assert.equal(company.price, 465);
+    assert.equal(company.inputsUsed.fcfBase, 15);
+    assert.equal(company.inputsUsed.shares, 5);
+    assert.equal(company.inputsUsed.netDebt, 4);
+    assert.equal(company.inputsUsed.growth, 8);
+    assert.equal(company.inputsUsed.discountRate, 10);
+  }
+});
+
+test("compare_dcfs: a company missing DCF inputs degrades to a per-row error", async () => {
+  const deps = {
+    ...baseDeps(),
+    assembleFundamentals: async (cik) => (cik === "0000002488" ? { ok: true, metrics: {}, latestFy: 2024 } : fakeFundamentals()),
+  };
+  const res = await runTool("compare_dcfs", { tickers: ["NVDA", "AMD"], growth: 8, discountRate: 10 }, deps);
+  assert.equal(res.ok, true);
+  assert.equal(res.result.companies[0].ok, true);
+  assert.equal(res.result.companies[1].ok, false);
+  assert.match(res.result.companies[1].error, /Missing DCF inputs for AMD: free_cash_flow, shares_latest, net_debt/);
+});
+
+test("compare_dcfs: price-only symbols and refusals degrade or fail cleanly", async () => {
+  const mixed = await runTool("compare_dcfs", { tickers: ["NVDA", "SPYM"], growth: 8, discountRate: 10 }, baseDeps());
+  assert.equal(mixed.ok, true);
+  assert.match(mixed.result.companies[1].error, /needs SEC filings/);
+  const refused = await runTool("compare_dcfs", { tickers: ["NVDA", "AMD"], growth: 8, discountRate: 3 }, baseDeps());
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /No DCF could be run for any of NVDA, AMD/);
+  const noArgs = await runTool("compare_dcfs", { tickers: ["NVDA", "AMD"] }, baseDeps());
+  assert.equal(noArgs.ok, false);
+  assert.match(noArgs.error, /needs finite 'growth' and 'discountRate'/);
 });
 
 

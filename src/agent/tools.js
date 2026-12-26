@@ -1,4 +1,4 @@
-// src/agent/tools.js — the twelve read-only tools the agent may call.
+// src/agent/tools.js — the fourteen read-only tools the agent may call.
 //
 // The model chooses tools and narrates; every number comes from a tier-one
 // calculator here. Tools never fetch the network themselves: data sources are
@@ -142,19 +142,12 @@ async function resolveTicker(args, deps) {
 
 // ---------- get_fundamentals ----------
 
-async function getFundamentals(args, deps) {
-  const cik = padCik(args?.cik);
-  if (!cik) return fail("A CIK is required: pass the 10-digit CIK returned by resolve_ticker.");
-  if (typeof deps?.assembleFundamentals !== "function") return fail("No fundamentals source is configured.");
-  let assembled;
-  try {
-    assembled = await deps.assembleFundamentals(cik);
-  } catch (err) {
-    return fail(`Could not load SEC fundamentals for CIK ${cik}: ${err?.message ?? String(err)}`);
-  }
-  if (!assembled?.ok || !isObject(assembled.metrics)) {
-    return fail(`No SEC fundamentals were returned for CIK ${cik}. The company may not file with the SEC, or the data source may be unavailable.`);
-  }
+// Build the get_fundamentals summary from an assembled SEC bundle: computed
+// metrics (percents rounded to one decimal), the unavailable metric names,
+// and the health score. { ok: false, reason } distinguishes "no bundle at
+// all" from "bundle present, but every metric unavailable".
+function fundamentalsSummary(assembled) {
+  if (!assembled?.ok || !isObject(assembled.metrics)) return { ok: false, reason: "no_source" };
   const computed = computeMetrics(assembled);
   const metrics = {};
   const missing = [];
@@ -165,17 +158,42 @@ async function getFundamentals(args, deps) {
       missing.push(key);
     }
   }
-  if (Object.keys(metrics).length === 0) {
-    return fail(`No usable fundamentals were returned for CIK ${cik}: every computed metric was unavailable.`);
-  }
+  if (Object.keys(metrics).length === 0) return { ok: false, reason: "no_usable" };
   const health = healthScore(computed);
-  return ok({
+  return {
+    ok: true,
     latestFy: computed.latestFy ?? assembled.latestFy ?? null,
     metrics,
     missing,
     metricCount: Object.keys(metrics).length,
     missingCount: missing.length,
     health: { score: health.score, total: health.total, label: health.label, criteria: health.criteria },
+  };
+}
+
+async function getFundamentals(args, deps) {
+  const cik = padCik(args?.cik);
+  if (!cik) return fail("A CIK is required: pass the 10-digit CIK returned by resolve_ticker.");
+  if (typeof deps?.assembleFundamentals !== "function") return fail("No fundamentals source is configured.");
+  let assembled;
+  try {
+    assembled = await deps.assembleFundamentals(cik);
+  } catch (err) {
+    return fail(`Could not load SEC fundamentals for CIK ${cik}: ${err?.message ?? String(err)}`);
+  }
+  const summary = fundamentalsSummary(assembled);
+  if (!summary.ok) {
+    return fail(summary.reason === "no_usable"
+      ? `No usable fundamentals were returned for CIK ${cik}: every computed metric was unavailable.`
+      : `No SEC fundamentals were returned for CIK ${cik}. The company may not file with the SEC, or the data source may be unavailable.`);
+  }
+  return ok({
+    latestFy: summary.latestFy,
+    metrics: summary.metrics,
+    missing: summary.missing,
+    metricCount: summary.metricCount,
+    missingCount: summary.missingCount,
+    health: summary.health,
   });
 }
 
@@ -231,6 +249,19 @@ function translateDcfRefusal(reason) {
   return `Cannot run a valuation with these inputs: ${detail}. A discount rate must exceed the terminal growth rate, and shares must be positive.`;
 }
 
+// One DCF run in runDCF's decimal-input shape: { ok: true, fairValue,
+// enterpriseValue, marginOfSafetyPct } or { ok: false, reason }.
+function dcfBaseResult(input, price) {
+  const res = runDCF(input);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  return {
+    ok: true,
+    fairValue: res.fairValue,
+    enterpriseValue: res.enterpriseValue,
+    marginOfSafetyPct: mosPct(res.fairValue, price),
+  };
+}
+
 async function runDcf(args, deps) {
   void deps;
   const fields = ["fcfBase", "shares", "netDebt", "growth", "discountRate"];
@@ -250,22 +281,13 @@ async function runDcf(args, deps) {
     discountRate: args.discountRate / 100,
   };
   const price = Number.isFinite(args.price) && args.price > 0 ? args.price : null;
-  const runOne = (input) => {
-    const res = runDCF(input);
-    if (!res.ok) return null;
-    return {
-      fairValue: res.fairValue,
-      enterpriseValue: res.enterpriseValue,
-      marginOfSafetyPct: mosPct(res.fairValue, price),
-    };
-  };
-  const base = runOne(baseInput);
-  if (!base) return fail(translateDcfRefusal(runDCF(baseInput).reason));
+  const base = dcfBaseResult(baseInput, price);
+  if (!base.ok) return fail(translateDcfRefusal(base.reason));
   const scenarios = {};
   for (const kind of ["bear", "base", "bull"]) {
-    const res = runOne(scenarioInputs(baseInput, kind));
-    if (!res) return fail(translateDcfRefusal(runDCF(scenarioInputs(baseInput, kind)).reason));
-    scenarios[kind] = res;
+    const res = dcfBaseResult(scenarioInputs(baseInput, kind), price);
+    if (!res.ok) return fail(translateDcfRefusal(res.reason));
+    scenarios[kind] = { fairValue: res.fairValue, enterpriseValue: res.enterpriseValue, marginOfSafetyPct: res.marginOfSafetyPct };
   }
   return ok({
     ticker,
@@ -690,6 +712,221 @@ async function getDcfSensitivity(args, deps) {
   });
 }
 
+// ---------- compare_companies ----------
+// One call, one fundamentals table for 2-4 tickers (the comparison the loop
+// would otherwise burn ~6 steps on). The ticker map is loaded once; a
+// company that fails degrades to a per-row error instead of sinking the
+// whole call, and the call only fails when no row has fundamentals.
+
+export const COMPARE_MIN_TICKERS = 2;
+export const COMPARE_MAX_TICKERS = 4;
+
+function normalizeTickerList(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of value) {
+    const ticker = normTicker(item);
+    if (ticker && !seen.has(ticker)) {
+      seen.add(ticker);
+      out.push(ticker);
+    }
+  }
+  return out;
+}
+
+function compareArgError(tickers) {
+  return fail(`compare tools need between ${COMPARE_MIN_TICKERS} and ${COMPARE_MAX_TICKERS} distinct tickers, got ${tickers.length}.`);
+}
+
+// Load the SEC ticker map once for a compound call, typed failure included.
+async function loadTickerMap(deps) {
+  if (typeof deps?.fetchTickerMap !== "function") return { ok: false, error: "No ticker map source is configured." };
+  let raw;
+  try {
+    raw = await deps.fetchTickerMap();
+  } catch (err) {
+    return { ok: false, error: `Could not load the SEC company list: ${err?.message ?? String(err)}` };
+  }
+  if (raw?.ok === false) return { ok: false, error: "Could not load the SEC company list. The data source may be unavailable; try again shortly." };
+  const map = isObject(raw?.map ?? raw) ? raw.map ?? raw : null;
+  if (!map) return { ok: false, error: "Could not load the SEC company list. The data source may be unavailable; try again shortly." };
+  return { ok: true, map };
+}
+
+function tickerEntry(map, ticker) {
+  return map[ticker] ?? Object.entries(map).find(([key]) => String(key).toUpperCase() === ticker)?.[1] ?? null;
+}
+
+// Latest close/date for a ticker, or a typed failure (callers degrade).
+async function latestPrice(deps, ticker) {
+  if (typeof deps?.fetchPrices !== "function") return { ok: false, error: "No price source is configured." };
+  let res;
+  try {
+    res = await deps.fetchPrices(ticker);
+  } catch (err) {
+    return { ok: false, error: `Could not load prices for ${ticker}: ${err?.message ?? String(err)}` };
+  }
+  const candles = Array.isArray(res?.candles) ? res.candles : [];
+  if (!res?.ok || candles.length === 0) return { ok: false, error: `No price history was returned for ${ticker}.` };
+  const latest = [...candles].sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? ""))).at(-1);
+  return Number.isFinite(latest?.close)
+    ? { ok: true, date: latest.date ?? null, close: latest.close }
+    : { ok: false, error: `The latest price for ${ticker} is unavailable.` };
+}
+
+async function compareCompanies(args, deps) {
+  const tickers = normalizeTickerList(args?.tickers);
+  if (tickers.length < COMPARE_MIN_TICKERS || tickers.length > COMPARE_MAX_TICKERS) return compareArgError(tickers);
+  const loaded = await loadTickerMap(deps);
+  if (!loaded.ok) return fail(loaded.error);
+  const rows = [];
+  for (const ticker of tickers) {
+    const entry = tickerEntry(loaded.map, ticker);
+    const price = await latestPrice(deps, ticker);
+    const priceFields = price.ok ? { latestDate: price.date, latestClose: price.close } : { latestDate: null, latestClose: null };
+    if (!entry) {
+      // Price-only row (e.g. an ETF): it trades, but there are no SEC filings
+      // to compute fundamentals from.
+      rows.push({
+        ticker, name: ticker, cik: null, priceOnly: true, available: false,
+        latestFy: null, metrics: null, missing: null, metricCount: 0, missingCount: 0, health: null,
+        ...priceFields,
+        error: price.ok
+          ? "Price-only symbol: no SEC filings, so fundamentals are unavailable."
+          : `No company named '${ticker}' was found in the SEC company list, and prices are unavailable too.`,
+      });
+      continue;
+    }
+    const cik = padCik(entry.cik ?? entry.CIK);
+    let summary = { ok: false, reason: "no_source" };
+    if (cik && typeof deps?.assembleFundamentals === "function") {
+      try {
+        summary = fundamentalsSummary(await deps.assembleFundamentals(cik));
+      } catch { /* the row keeps its error below */ }
+    }
+    if (!summary.ok) {
+      rows.push({
+        ticker, name: entry.name ?? entry.title ?? null, cik: cik || null, priceOnly: false, available: false,
+        latestFy: null, metrics: null, missing: null, metricCount: 0, missingCount: 0, health: null,
+        ...priceFields,
+        error: summary.reason === "no_usable"
+          ? `No usable SEC fundamentals were returned for ${ticker}: every computed metric was unavailable.`
+          : `No SEC fundamentals were returned for ${ticker}.`,
+      });
+      continue;
+    }
+    rows.push({
+      ticker, name: entry.name ?? entry.title ?? null, cik, priceOnly: false, available: true,
+      latestFy: summary.latestFy, metrics: summary.metrics, missing: summary.missing,
+      metricCount: summary.metricCount, missingCount: summary.missingCount, health: summary.health,
+      ...priceFields,
+      error: null,
+    });
+  }
+  if (!rows.some((row) => row.available)) return fail(`No usable fundamentals were returned for any of ${tickers.join(", ")}.`);
+  return ok({ tickers, count: rows.length, availableCount: rows.filter((row) => row.available).length, rows });
+}
+
+// ---------- compare_dcfs ----------
+// DCF values for 2-4 companies on shared growth/discount-rate assumptions.
+// FCF base, shares and net debt come from each company's SEC fundamentals,
+// the price from the price source — one call instead of resolve +
+// fundamentals + prices + run_dcf per company. A company missing an input
+// degrades to a per-row error; the call fails only when no DCF can run.
+
+async function compareDcfs(args, deps) {
+  const tickers = normalizeTickerList(args?.tickers);
+  if (tickers.length < COMPARE_MIN_TICKERS || tickers.length > COMPARE_MAX_TICKERS) return compareArgError(tickers);
+  if (!Number.isFinite(args?.growth) || !Number.isFinite(args?.discountRate)) {
+    return fail("compare_dcfs needs finite 'growth' and 'discountRate' numbers (percents), shared by every company.");
+  }
+  const loaded = await loadTickerMap(deps);
+  if (!loaded.ok) return fail(loaded.error);
+  const companies = [];
+  for (const ticker of tickers) {
+    const entry = tickerEntry(loaded.map, ticker);
+    const identity = {
+      ticker,
+      name: entry?.name ?? entry?.title ?? ticker,
+      cik: entry ? padCik(entry.cik ?? entry.CIK) : null,
+      priceOnly: !entry,
+    };
+    const failed = (error) => ({ ...identity, ok: false, fairValue: null, enterpriseValue: null, marginOfSafetyPct: null, price: null, inputsUsed: null, error });
+    if (!entry) {
+      companies.push(failed(`No SEC company named '${ticker}' was found; a DCF needs SEC filings (free cash flow, shares, net debt).`));
+      continue;
+    }
+    const price = await latestPrice(deps, ticker);
+    let assembled = null;
+    if (typeof deps?.assembleFundamentals === "function") {
+      try {
+        assembled = await deps.assembleFundamentals(identity.cik);
+      } catch { /* the row keeps its error below */ }
+    }
+    if (!assembled?.ok || !isObject(assembled.metrics)) {
+      companies.push(failed(`No SEC fundamentals were returned for ${ticker}.`));
+      continue;
+    }
+    const m = computeMetrics(assembled).metrics;
+    const input = (key) => (m[key]?.available && Number.isFinite(m[key].value) ? m[key].value : null);
+    const fcfBase = input("free_cash_flow");
+    const shares = input("shares_latest");
+    const netDebt = input("net_debt");
+    const missing = [
+      ["free_cash_flow", fcfBase],
+      ["shares_latest", shares],
+      ["net_debt", netDebt],
+    ].filter(([, value]) => value === null).map(([key]) => key);
+    if (missing.length > 0) {
+      companies.push(failed(`Missing DCF inputs for ${ticker}: ${missing.join(", ")} are unavailable in the SEC fundamentals.`));
+      continue;
+    }
+    const dcfInput = {
+      fcfBase,
+      shares,
+      netDebt,
+      growthYears1to5: args.growth / 100,
+      growthYears6to10: args.growth / 100,
+      terminalGrowth: TERMINAL_GROWTH,
+      discountRate: args.discountRate / 100,
+    };
+    const result = dcfBaseResult(dcfInput, price.ok ? price.close : null);
+    if (!result.ok) {
+      companies.push(failed(translateDcfRefusal(result.reason)));
+      continue;
+    }
+    companies.push({
+      ...identity,
+      ok: true,
+      fairValue: result.fairValue,
+      enterpriseValue: result.enterpriseValue,
+      marginOfSafetyPct: result.marginOfSafetyPct,
+      price: price.ok ? price.close : null,
+      inputsUsed: {
+        ticker,
+        fcfBase,
+        shares,
+        netDebt,
+        growth: args.growth,
+        discountRate: args.discountRate,
+        terminalGrowth: TERMINAL_GROWTH,
+        price: price.ok ? price.close : null,
+      },
+      error: null,
+    });
+  }
+  if (!companies.some((company) => company.ok)) return fail(`No DCF could be run for any of ${tickers.join(", ")}.`);
+  return ok({
+    tickers,
+    count: companies.length,
+    growth: args.growth,
+    discountRate: args.discountRate,
+    terminalGrowth: TERMINAL_GROWTH,
+    companies,
+  });
+}
+
 // ---------- Registry ----------
 
 export const TOOLS = [
@@ -830,6 +1067,30 @@ export const TOOLS = [
     readOnly: true,
     returns: "{ ticker, price, discountRates, growthRates, rows, base, terminalGrowth }",
     run: getDcfSensitivity,
+  },
+  {
+    name: "compare_companies",
+    description: "Fundamentals side by side for 2-4 tickers in one call: latest fiscal year, computed metrics, health score and latest close for each. A company that cannot be loaded degrades to a per-row error instead of failing the whole comparison.",
+    parameters: [
+      { name: "tickers", type: "array", required: true, description: "2-4 distinct ticker symbols, e.g. [\"NVDA\", \"AMD\"]" },
+    ],
+    required: ["tickers"],
+    readOnly: true,
+    returns: "{ tickers, count, availableCount, rows: [{ ticker, name, cik, priceOnly, available, latestFy, metrics, missing, metricCount, missingCount, health, latestDate, latestClose, error }] }",
+    run: compareCompanies,
+  },
+  {
+    name: "compare_dcfs",
+    description: "DCF fair values for 2-4 companies on shared growth and discount-rate assumptions, one call. FCF base, shares and net debt come from each company's SEC fundamentals; the price from the price source. A company missing an input degrades to a per-row error.",
+    parameters: [
+      { name: "tickers", type: "array", required: true, description: "2-4 distinct ticker symbols, e.g. [\"NVDA\", \"AMD\"]" },
+      { name: "growth", type: "number", required: true, description: "Annual growth rate (percent) applied in both growth stages, shared by every company" },
+      { name: "discountRate", type: "number", required: true, description: "Discount rate (percent), must exceed the fixed 3% terminal growth" },
+    ],
+    required: ["tickers", "growth", "discountRate"],
+    readOnly: true,
+    returns: "{ tickers, count, growth, discountRate, terminalGrowth, companies: [{ ticker, name, cik, priceOnly, ok, fairValue, enterpriseValue, marginOfSafetyPct, price, inputsUsed, error }] }",
+    run: compareDcfs,
   },
 ];
 

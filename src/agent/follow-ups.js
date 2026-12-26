@@ -30,6 +30,13 @@ export function suggestFollowUps({ question, steps, ticker: fallbackTicker } = {
     if (key === ownQuestion || suggestions.some((s) => s.toLowerCase() === key)) return;
     suggestions.push(text);
   };
+  // Compound-tool runs invite the other half of the comparison first.
+  if (used.has("compare_companies") && !used.has("compare_dcfs")) {
+    push("Run DCF valuations for these companies on the same growth and discount rate");
+  }
+  if (used.has("compare_dcfs") && !used.has("get_dcf_sensitivity") && ticker) {
+    push(`Show a DCF sensitivity grid for ${ticker} around those assumptions`);
+  }
   // Candidates in priority order; each yields null when the topic is
   // already covered by this run or needs a ticker we do not have.
   if (ticker) {

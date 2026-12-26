@@ -96,3 +96,21 @@ test("follow-ups: repeated identical steps do not duplicate chips", () => {
   });
   assert.equal(chips.filter((c) => c.includes("seasonality")).length, 1);
 });
+
+test("follow-ups: a compare_companies run invites compare_dcfs next", () => {
+  const chips = suggestFollowUps({
+    question: "Compare NVDA and AMD",
+    steps: [step("compare_companies", { tickers: ["NVDA", "AMD"] }, { count: 2 })],
+    ticker: "NVDA",
+  });
+  assert.equal(chips[0], "Run DCF valuations for these companies on the same growth and discount rate");
+});
+
+test("follow-ups: a compare_dcfs run invites a sensitivity grid for the loaded ticker", () => {
+  const chips = suggestFollowUps({
+    question: "DCF for NVDA and AMD",
+    steps: [step("compare_dcfs", { tickers: ["NVDA", "AMD"], growth: 8, discountRate: 10 }, { count: 2 })],
+    ticker: "NVDA",
+  });
+  assert.equal(chips[0], "Show a DCF sensitivity grid for NVDA around those assumptions");
+});
