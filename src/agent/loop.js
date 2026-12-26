@@ -33,13 +33,13 @@ function stableStringify(value) {
   return JSON.stringify(value) ?? "null";
 }
 
-export async function runAgent({ question, llm, tools, maxSteps = 8, onStep, checkAnswer, toolNames, signal, context, onClarify, maxClarify = 2 } = {}) {
+export async function runAgent({ question, llm, tools, maxSteps = 8, onStep, checkAnswer, toolNames, signal, context, onClarify, maxClarify = 2, history } = {}) {
   const steps = [];
   if (typeof question !== "string" || question.trim() === "") {
     return { final: null, steps, stopped: "invalid_question", error: "Question is required: ask the agent something about a company.", answerWarning: null, retries: 0, repairs: 0 };
   }
   const names = Array.isArray(toolNames) && toolNames.length > 0 ? toolNames : TOOLS.map((t) => t.name);
-  const messages = buildAgentMessages(question, context);
+  const messages = buildAgentMessages(question, context, history);
   let retries = 0;
   let repairs = 0;
   let clarifications = 0;

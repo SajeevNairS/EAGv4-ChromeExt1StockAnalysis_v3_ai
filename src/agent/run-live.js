@@ -105,7 +105,7 @@ function createUsageTracker() {
   };
 }
 
-export async function runLive({ question, onStep, onClarify, signal, peerSets, demo = false, deps: overrides, context } = {}) {
+export async function runLive({ question, onStep, onClarify, signal, peerSets, demo = false, deps: overrides, context, history } = {}) {
   const getConfig = overrides?.getModelConfig ?? getModelConfig;
   const settings = await getConfig();
   if (!settings?.model) {
@@ -135,6 +135,7 @@ export async function runLive({ question, onStep, onClarify, signal, peerSets, d
     signal,
     toolNames: TOOLS.map((t) => t.name),
     context,
+    history,
     checkAnswer: (finalText, steps) => checkAnswerNumbers(finalText, steps),
   });
   result.usage = { ...usage.totals };

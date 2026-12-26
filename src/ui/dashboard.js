@@ -28,6 +28,7 @@ import { getReportEntry, setReport } from "../sources/report-cache.js";
 import { runLive } from "../agent/run-live.js";
 import { createTrace } from "../agent/trace.js";
 import { suggestFollowUps } from "../agent/follow-ups.js";
+import { addExchange } from "../agent/memory.js";
 import { saveAgentTrace, loadAgentTraces, deleteAgentTrace, clearAgentTraces } from "../sources/agent-trace-store.js";
 
 // Price quotes load in batches of this many concurrent calls, matched to
@@ -243,6 +244,7 @@ async function loadTicker(rawTicker) {
   setAnalysisVisible(true);
   agentAbort?.abort();
   agentRequestToken += 1;
+  agentHistory = [];
   delete $("agentOutput")?.dataset.agentTouched;
   showBanner("");
   $("loadBtn").disabled = true; $("loadBtn").textContent = "Loading…";
@@ -1293,6 +1295,9 @@ function bindWatchlistControls() {
 let agentAbort = null;
 let agentRunning = false;
 let agentRequestToken = 0;
+// Bounded conversation memory (src/agent/memory.js): summarized exchanges
+// from settled runs on the currently loaded ticker, reset by loadTicker.
+let agentHistory = [];
 
 function setAgentControlsEnabled(enabled) {
   const question = $("agentQuestion");
@@ -1588,6 +1593,8 @@ async function runAgentQuestion() {
     demo: state.demo,
     // Questions that name no company default to the analysis loaded here.
     context: { ticker: state.ticker, name: state.company?.name },
+    // Earlier exchanges on this ticker, summarized (src/agent/memory.js).
+    history: agentHistory,
   });
   if (token !== agentRequestToken) return;
   const clarifyHost = $("agentClarify");
@@ -1599,6 +1606,9 @@ async function runAgentQuestion() {
     return;
   }
   persistAgentRun(question, result, trace);
+  if (result.final || result.steps?.length) {
+    agentHistory = addExchange(agentHistory, { question, steps: result.steps, final: result.final, stopped: result.stopped });
+  }
   if (result.final) {
     output.innerHTML = `<h3>Answer</h3>
       <p class="agent-answer">${escapeHtml(result.final)}</p>

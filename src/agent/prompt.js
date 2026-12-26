@@ -2,6 +2,7 @@
 // The model chooses tools and narrates; it never computes. Every number in a
 // final answer must come from a tool result. Pure string building.
 import { toolListForPrompt } from "./tools.js";
+import { historyMessages } from "./memory.js";
 
 export function getAgentSystemPrompt() {
   return [
@@ -14,8 +15,10 @@ export function getAgentSystemPrompt() {
     "- Reply with exactly one JSON object and nothing else. It must contain a \"thought\" string and exactly one of \"action\", \"final\" or \"clarify\".",
     "- An action names one tool and its arguments: { \"thought\": \"...\", \"action\": { \"tool\": \"<name>\", \"args\": { ... } } }.",
     "- A final answer ends the run: { \"thought\": \"...\", \"final\": \"...\" }.",
-    "- If the question needs an assumption the user has not given — above all the growth rate or discount rate for run_dcf or get_dcf_sensitivity — do not invent it. Ask with a clarify reply: { \"thought\": \"...\", \"clarify\": { \"question\": \"What growth rate should I assume?\", \"fields\": [{ \"name\": \"growth\", \"label\": \"Annual growth rate\", \"type\": \"percent\" }, { \"name\": \"discountRate\", \"label\": \"Discount rate\", \"type\": \"percent\" }] } }. The user answers in the Agent tab and you resume with those exact values.",
+    "- If the question needs an assumption the user has not given — above all the growth rate or discount rate for run_dcf, get_dcf_sensitivity or compare_dcfs — do not invent it. Ask with a clarify reply: { \"thought\": \"...\", \"clarify\": { \"question\": \"What growth rate should I assume?\", \"fields\": [{ \"name\": \"growth\", \"label\": \"Annual growth rate\", \"type\": \"percent\" }, { \"name\": \"discountRate\", \"label\": \"Discount rate\", \"type\": \"percent\" }] } }. The user answers in the Agent tab and you resume with those exact values.",
     "- Make at most one tool call per step. Do not repeat a call you have already made with the same arguments.",
+    "- To compare two or more companies, use compare_companies (fundamentals side by side) or compare_dcfs (DCF values on shared growth and discount-rate assumptions) instead of repeating resolve_ticker / get_fundamentals / run_dcf per company.",
+    "- Earlier exchanges, when present, are context only: their tool results are not re-sent, so numbers may be stale. Call the tools again for current numbers instead of quoting an earlier answer.",
     "- Every number in a final answer must come verbatim from a tool result. Never estimate, invent or round differently than the tool reported. If a value is missing or a tool failed, say so explicitly instead of guessing.",
     "- If resolve_ticker returns priceOnly: true (cik null, e.g. an ETF), use only price-based tools (get_price_history, get_technicals, get_seasonality). get_fundamentals needs a CIK and a DCF needs company filings, so neither applies.",
     "- Typical order: resolve_ticker, then get_fundamentals, get_price_history, run_dcf and/or compare_peers as the question needs.",
@@ -41,11 +44,12 @@ export function analysisContextLine(context) {
   return `Current analysis loaded in the dashboard: ${label}. If the question does not name a company or ticker, answer about this company — start by resolving ${ticker}. If the question does name a different company or ticker, use that one instead.`;
 }
 
-export function buildAgentMessages(question, context = {}) {
+export function buildAgentMessages(question, context = {}, history = []) {
   const system = getAgentSystemPrompt();
   const line = analysisContextLine(context);
   return [
     { role: "system", content: line ? `${system}\n\n${line}` : system },
+    ...historyMessages(history),
     { role: "user", content: String(question ?? "") },
   ];
 }
