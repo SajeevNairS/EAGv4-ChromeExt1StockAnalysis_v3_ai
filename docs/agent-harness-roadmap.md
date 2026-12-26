@@ -1,7 +1,8 @@
 # Agent harness — enhancement roadmap (evaluation)
 
-Status: **Tier 1, items 1–2 implemented** (seven new read-only tools, see
-below); items 3–5 and Tiers 2–3 remain proposed. This document records an
+Status: **Tier 1, items 1–5 implemented** (seven new read-only tools, the
+`clarify` action, answer-check repair, and price-only resolution — see
+below); Tiers 2–3 remain proposed. This document records an
 evaluation of additional agentic-harness features for Equity Lens, grounded
 in the current code: the harness in `src/agent/`, the original five read-only
 tools, the tier-one calculators in `src/lib/`, and the dashboard features
@@ -84,6 +85,16 @@ action that pauses the loop, surfaces a small form in the Agent tab
 - It also makes DCF answers honest — assumptions become explicit and visible
   in the trace, instead of hidden model guesses.
 
+**Implemented:** a third reply kind, `clarify`
+(`{ question, fields: [{ name, label, type, required?, default?, placeholder? }] }`),
+validated by `src/agent/reply-schema.js`. The loop pauses on it via the
+injected `onClarify` (capped at two per run, never consuming a `maxSteps`
+slot), records the answers as a `clarify` step so they appear in the
+downloadable trace, and feeds them back as a user message. The dashboard
+renders the form in the Agent tab (`askAgentClarification`); Cancel or Stop
+cancels the run. The system prompt instructs the model to clarify rather
+than invent a growth or discount rate.
+
 ### 4. Close the answer-check loop: repair, not just warn
 
 Today `src/agent/answer-check.js` only *warns* when a final answer contains
@@ -94,6 +105,11 @@ the answer from the tool results it actually has. Keep the warning only if
 the repair also fails. This converts a trust problem into a self-correction
 mechanism.
 
+**Implemented:** `settleFinal` in `src/agent/loop.js` — when `checkAnswer`
+fails, the untraced-figures warning is fed back once and the model restates
+the answer; the warning survives only if the restated answer still fails
+(or the model cannot be re-asked). The result reports `repairs` (0 or 1).
+
 ### 5. Price-only tickers: the agent can't answer about SPY or ETFs
 
 `resolve_ticker` is SEC-company-list only. The product supports price-only
@@ -102,6 +118,14 @@ exactly those — including the default benchmark. Add a price-source fallback
 path (resolve via Stooq, mark the result as price-only, and gate
 `get_fundamentals`/`run_dcf` off for it while keeping price/returns/
 technicals tools available). This is a correctness gap, not just a feature.
+
+**Implemented:** on an SEC-list miss, `resolve_ticker` probes the injected
+price source and returns `{ cik: null, name: ticker, priceOnly: true }` only
+when prices actually come back (the dashboard's rule), so a typo still
+fails. SEC hits now report `priceOnly: false`. Gating falls out naturally:
+`get_fundamentals` requires a CIK and `compare_peers` degrades price-only
+rows to nulls, while price/returns/technicals/seasonality keep working; the
+system prompt says so explicitly.
 
 ## Tier 2 — harness capabilities worth building next
 
@@ -205,8 +229,8 @@ read-only is the defensible choice.
 1. **Portfolio + watchlist tools** and **technicals/seasonality/filings/
    movers tools** — pure coverage, existing code. *(Done — seven tools added.)*
 2. **`clarify` action** for `run_dcf` assumptions, and **answer-check
-   repair retry** — fix the two trust/UX flaws.
-3. **Price-only resolution** — correctness gap for benchmarks/ETFs.
+   repair retry** — fix the two trust/UX flaws. *(Done.)*
+3. **Price-only resolution** — correctness gap for benchmarks/ETFs. *(Done.)*
 4. **Follow-up chips**, **loop-level result cache**, **trace persistence**
    — cheap polish.
 5. **Conversation memory**, then **compound/parallel tools** — only if

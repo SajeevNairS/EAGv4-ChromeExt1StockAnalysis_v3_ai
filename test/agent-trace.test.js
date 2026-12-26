@@ -38,10 +38,22 @@ test("prompt: system prompt lists all twelve tools and the no-estimates rule", (
   for (const name of ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity"]) {
     assert.match(prompt, new RegExp(name));
   }
-  assert.match(prompt, /exactly one of "action" or "final"/);
+  assert.match(prompt, /exactly one of "action", "final" or "clarify"/);
   assert.match(prompt, /Never estimate/);
   assert.match(prompt, /Example action reply/);
   assert.match(prompt, /Example final reply/);
+  assert.match(prompt, /clarify/);
+  assert.match(prompt, /priceOnly: true/);
+  assert.match(prompt, /do not invent it/);
+});
+
+test("trace: a clarify step renders the question and the user's answers", () => {
+  const trace = createTrace("Run a DCF on NVDA");
+  trace.add({ index: 1, thought: "I need the growth assumption first", tool: "clarify", args: { question: "What growth rate should I assume?", fields: [{ name: "growth", label: "Annual growth rate", type: "percent" }] }, result: { answers: { growth: 8 } }, error: null });
+  const md = trace.toMarkdown();
+  assert.match(md, /## Step 1 — clarify/);
+  assert.match(md, /What growth rate should I assume\?/);
+  assert.match(md, /"growth": 8/);
 });
 
 test("prompt: buildAgentMessages seeds system then the user question", () => {

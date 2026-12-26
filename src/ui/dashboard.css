@@ -205,4 +205,10 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--muted)
 .agent-step .error pre{background:rgba(220,38,38,.08);color:#991b1b}
 .agent-answer{white-space:pre-wrap;line-height:1.55;margin-top:1rem}
 .agent-warning{margin-top:.75rem;padding:.7rem .9rem;border:1px solid rgba(217,119,6,.4);border-radius:.6rem;background:rgba(217,119,6,.08);color:#92400e}
+.agent-clarify{margin-top:1rem;padding:1rem;border:1px solid rgba(37,99,235,.4);border-radius:.6rem;background:rgba(37,99,235,.06)}
+.agent-clarify h4{margin:0 0 .4rem;font-size:.95rem}
+.agent-clarify .thought{color:var(--muted);font-style:italic;margin:0 0 .5rem}
+.agent-clarify-question{margin:0 0 .75rem;font-weight:600}
+.agent-clarify-field{display:grid;grid-template-columns:14rem 1fr;gap:.5rem;align-items:center;margin-bottom:.6rem}
+.agent-clarify-field input{padding:.5rem .6rem;border:1px solid rgba(100,116,139,.4);border-radius:.4rem;background:var(--surface,#fff);color:inherit}
 

@@ -83,10 +83,41 @@ test("resolve_ticker: pads the CIK and reads SIC from submissions", async () => 
   assert.equal(res.result.industry, "Semiconductors and Related Devices");
 });
 
-test("resolve_ticker: unknown symbol reports no company found", async () => {
-  const res = await runTool("resolve_ticker", { ticker: "ZZZZ" }, baseDeps());
+test("resolve_ticker: unknown symbol reports no company found when prices fail too", async () => {
+  // baseDeps() returns prices for every symbol, so the unknown-symbol path
+  // needs a price source that also fails — only then is the symbol unusable.
+  const deps = { ...baseDeps(), fetchPrices: async () => ({ ok: false, reason: "no_data" }) };
+  const res = await runTool("resolve_ticker", { ticker: "ZZZZ" }, deps);
   assert.equal(res.ok, false);
   assert.match(res.error, /No company named 'ZZZZ'/);
+});
+
+test("resolve_ticker: SEC hit reports priceOnly false", async () => {
+  const res = await runTool("resolve_ticker", { ticker: "NVDA" }, baseDeps());
+  assert.equal(res.ok, true);
+  assert.equal(res.result.priceOnly, false);
+});
+
+test("resolve_ticker: a traded symbol absent from the SEC list resolves price-only", async () => {
+  const res = await runTool("resolve_ticker", { ticker: "spym" }, baseDeps());
+  assert.equal(res.ok, true);
+  assert.equal(res.result.ticker, "SPYM");
+  assert.equal(res.result.cik, null);
+  assert.equal(res.result.name, "SPYM");
+  assert.equal(res.result.sic, null);
+  assert.equal(res.result.industry, null);
+  assert.equal(res.result.priceOnly, true);
+});
+
+test("resolve_ticker: price-only fallback needs a price source; a throwing probe stays an error", async () => {
+  const noPrices = { ...baseDeps() };
+  delete noPrices.fetchPrices;
+  const miss = await runTool("resolve_ticker", { ticker: "SPYM" }, noPrices);
+  assert.equal(miss.ok, false);
+  assert.match(miss.error, /No company named 'SPYM'/);
+  const throwing = await runTool("resolve_ticker", { ticker: "SPYM" }, { ...baseDeps(), fetchPrices: async () => { throw new Error("offline"); } });
+  assert.equal(throwing.ok, false);
+  assert.match(throwing.error, /No company named 'SPYM'/);
 });
 
 test("resolve_ticker: missing ticker is a clear error", async () => {

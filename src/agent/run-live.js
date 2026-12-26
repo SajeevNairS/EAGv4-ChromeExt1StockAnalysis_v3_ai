@@ -82,7 +82,7 @@ function makeLlm(transport, signal) {
   };
 }
 
-export async function runLive({ question, onStep, signal, peerSets, demo = false, deps: overrides, context } = {}) {
+export async function runLive({ question, onStep, onClarify, signal, peerSets, demo = false, deps: overrides, context } = {}) {
   const getConfig = overrides?.getModelConfig ?? getModelConfig;
   const settings = await getConfig();
   if (!settings?.model) {
@@ -106,6 +106,7 @@ export async function runLive({ question, onStep, signal, peerSets, demo = false
     llm: makeLlm(transport, signal),
     tools: (name, args) => runTool(name, args, toolDeps),
     onStep,
+    onClarify,
     signal,
     toolNames: TOOLS.map((t) => t.name),
     context,

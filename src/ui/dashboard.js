@@ -1326,6 +1326,90 @@ function appendAgentStep(step) {
   container.append(el);
 }
 
+// Pauses the agent loop until the user answers the model's clarify request.
+// Resolves { answers } on submit and { cancelled: true } on Cancel or Stop;
+// the loop feeds the answers back as a user message and resumes. Built with
+// DOM APIs so user-supplied values never pass through innerHTML.
+function askAgentClarification({ thought, clarify, signal }) {
+  return new Promise((resolve) => {
+    const host = $("agentClarify");
+    if (!host) { resolve({ cancelled: true }); return; }
+    host.innerHTML = "";
+    const box = document.createElement("form");
+    box.className = "agent-clarify";
+    box.setAttribute("aria-label", "Agent clarification");
+    const heading = document.createElement("h4");
+    heading.textContent = "The agent needs your input";
+    const question = document.createElement("p");
+    question.className = "agent-clarify-question";
+    question.textContent = clarify.question;
+    if (thought) {
+      const why = document.createElement("p");
+      why.className = "thought";
+      why.textContent = thought;
+      box.append(heading, why, question);
+    } else {
+      box.append(heading, question);
+    }
+    const inputs = new Map();
+    for (const field of clarify.fields) {
+      const row = document.createElement("div");
+      row.className = "agent-clarify-field";
+      const label = document.createElement("label");
+      label.textContent = field.label;
+      const input = document.createElement("input");
+      input.name = field.name;
+      input.type = field.type === "string" ? "text" : "number";
+      if (input.type === "number") input.step = "any";
+      if (field.required !== false) input.required = true;
+      if (field.placeholder) input.placeholder = field.placeholder;
+      if (field.default !== undefined) input.value = String(field.default);
+      label.htmlFor = `agent-clarify-${field.name}`;
+      input.id = `agent-clarify-${field.name}`;
+      row.append(label, input);
+      box.append(row);
+      inputs.set(field.name, { input, type: field.type ?? "number" });
+    }
+    const buttons = document.createElement("div");
+    buttons.className = "row-gap";
+    const submit = document.createElement("button");
+    submit.className = "btn primary";
+    submit.type = "submit";
+    submit.textContent = "Answer";
+    const cancel = document.createElement("button");
+    cancel.className = "btn";
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    buttons.append(submit, cancel);
+    box.append(buttons);
+    host.append(box);
+    const settle = (outcome) => {
+      host.innerHTML = "";
+      signal?.removeEventListener("abort", onAbort);
+      resolve(outcome);
+    };
+    const onAbort = () => settle({ cancelled: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
+    cancel.addEventListener("click", () => settle({ cancelled: true }));
+    box.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const answers = {};
+      for (const [name, { input, type }] of inputs) {
+        const raw = input.value.trim();
+        if (raw === "") {
+          if (input.required) return; // let the browser's required check speak
+          continue;
+        }
+        answers[name] = type === "string" ? raw : Number(raw);
+      }
+      if (Object.keys(answers).length === 0) return;
+      settle({ answers });
+    });
+    const first = box.querySelector("input");
+    first?.focus();
+  });
+}
+
 function downloadAgentTrace(trace) {
   const blob = new Blob([trace.toMarkdown()], { type: "text/markdown" });
   const url = URL.createObjectURL(blob);
@@ -1371,6 +1455,7 @@ async function runAgentQuestion() {
       trace.add(step);
       appendAgentStep(step);
     },
+    onClarify: (request) => askAgentClarification(request),
     signal: agentAbort.signal,
     peerSets,
     demo: state.demo,
@@ -1378,6 +1463,8 @@ async function runAgentQuestion() {
     context: { ticker: state.ticker, name: state.company?.name },
   });
   if (token !== agentRequestToken) return;
+  const clarifyHost = $("agentClarify");
+  if (clarifyHost) clarifyHost.innerHTML = "";
   agentRunning = false;
   setAgentControlsEnabled(Boolean(state.ticker));
   if (agentAbort.signal.aborted) {

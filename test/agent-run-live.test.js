@@ -51,8 +51,8 @@ test("runLive: the loaded analysis is forwarded as context", async () => {
   assert.equal(seen[0][1].content, "How is it doing?");
 });
 
-test("runLive: a check warning is surfaced beside the answer", async () => {
-  const replies = [final("NVDA revenue grew 42% last year.")];
+test("runLive: a check warning is surfaced beside the answer after one repair", async () => {
+  const replies = [final("NVDA revenue grew 42% last year."), final("NVDA revenue still grew 42% last year.")];
   const result = await runLive({
     question: "NVDA growth?",
     deps: {
@@ -63,4 +63,32 @@ test("runLive: a check warning is surfaced beside the answer", async () => {
   });
   assert.equal(result.stopped, "final");
   assert.match(result.answerWarning, /42/);
+  assert.equal(result.repairs, 1);
+});
+
+test("runLive: onClarify is forwarded and the answers feed the next tool call", async () => {
+  const replies = [
+    JSON.stringify({ thought: "I need the growth assumption", clarify: { question: "What growth rate should I assume?", fields: [{ name: "growth", label: "Annual growth rate", type: "percent" }] } }),
+    final("With 8% growth, the DCF says the share is worth 20.5."),
+  ];
+  const calls = [];
+  let requestSeen = null;
+  const result = await runLive({
+    question: "Run a DCF on NVDA",
+    onClarify: async (request) => {
+      requestSeen = request;
+      return { answers: { growth: 8 } };
+    },
+    deps: {
+      getModelConfig: async () => ({ baseUrl: "http://localhost:8000/v1/chat/completions", model: "muse-glimmer-1.5-30b", temperature: 0 }),
+      makeTransport: () => async (messages) => { calls.push(messages); return replies.shift(); },
+      buildToolDeps: async () => ({ peerSets: {} }),
+    },
+  });
+  assert.equal(result.stopped, "final");
+  assert.equal(requestSeen.clarify.question, "What growth rate should I assume?");
+  assert.equal(result.steps[0].tool, "clarify");
+  assert.deepEqual(result.steps[0].result, { answers: { growth: 8 } });
+  // The second model call saw the user's answers.
+  assert.match(JSON.stringify(calls[1]), /User answers/);
 });

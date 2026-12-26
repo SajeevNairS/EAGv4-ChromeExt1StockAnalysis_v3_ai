@@ -20,6 +20,41 @@ test("validateAgentReply: neither action nor final is rejected", () => {
   assert.ok(errors.some((e) => /exactly one/.test(e)), errors.join("; "));
 });
 
+test("validateAgentReply: a well-formed clarify passes", () => {
+  assert.deepEqual(validateAgentReply({
+    thought: "I need the growth assumption before running the DCF",
+    clarify: {
+      question: "What growth rate should I assume?",
+      fields: [
+        { name: "growth", label: "Annual growth rate", type: "percent" },
+        { name: "discountRate", label: "Discount rate", type: "percent", required: true },
+      ],
+    },
+  }, ctx), []);
+});
+
+test("validateAgentReply: clarify combined with action or final is rejected", () => {
+  const clarify = { question: "What growth rate should I assume?", fields: [{ name: "growth", label: "Growth" }] };
+  assert.ok(validateAgentReply({ thought: "Both at once here", action: { tool: "resolve_ticker", args: {} }, clarify }, ctx).some((e) => /exactly one/.test(e)));
+  assert.ok(validateAgentReply({ thought: "Both at once here", final: "A sufficiently long final answer.", clarify }, ctx).some((e) => /exactly one/.test(e)));
+});
+
+test("validateAgentReply: malformed clarify fields are named", () => {
+  const base = { thought: "Need an assumption from the user" };
+  assert.ok(validateAgentReply({ ...base, clarify: "what growth?" }, ctx).some((e) => e.startsWith("clarify:")));
+  assert.ok(validateAgentReply({ ...base, clarify: { question: "What growth rate?", fields: [] } }, ctx).some((e) => e.startsWith("clarify.fields:")));
+  assert.ok(validateAgentReply({ ...base, clarify: { question: "What growth rate?", fields: [{ label: "Growth" }] } }, ctx).some((e) => /fields\[0\]\.name/.test(e)));
+  assert.ok(validateAgentReply({ ...base, clarify: { question: "What growth rate?", fields: [{ name: "growth", label: "Growth", type: "slider" }] } }, ctx).some((e) => /fields\[0\]\.type/.test(e)));
+  const seven = Array.from({ length: 7 }, (_, i) => ({ name: `f${i}`, label: `Field ${i}` }));
+  assert.ok(validateAgentReply({ ...base, clarify: { question: "What growth rate?", fields: seven } }, ctx).some((e) => e.startsWith("clarify.fields:")));
+});
+
+test("parseAgentReply: a clarify reply parses and keeps its fields", () => {
+  const res = parseAgentReply('{"thought": "Need the discount rate first", "clarify": {"question": "What discount rate should I use?", "fields": [{"name": "discountRate", "label": "Discount rate", "type": "percent"}]}}', ctx);
+  assert.equal(res.ok, true);
+  assert.equal(res.value.clarify.fields[0].name, "discountRate");
+});
+
 test("validateAgentReply: unknown tool names the valid tools", () => {
   const errors = validateAgentReply({ thought: "Trying something else", action: { tool: "teleport", args: {} } }, ctx);
   assert.ok(errors.some((e) => /teleport/.test(e) && /resolve_ticker/.test(e)), errors.join("; "));

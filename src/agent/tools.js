@@ -111,7 +111,20 @@ async function resolveTicker(args, deps) {
   const entry = isObject(map)
     ? map[ticker] ?? Object.entries(map).find(([key]) => String(key).toUpperCase() === ticker)?.[1]
     : null;
-  if (!entry) return fail(`No company named '${ticker}' was found in the SEC company list. Check the ticker and try again.`);
+  if (!entry) {
+    // Price-only fallback (ETFs such as SPYM): the symbol has no SEC CIK, but
+    // it may still trade. Confirm it actually returns prices before resolving
+    // it — the same rule the dashboard uses — so a typo stays a failure.
+    if (typeof deps?.fetchPrices === "function") {
+      try {
+        const probe = await deps.fetchPrices(ticker);
+        if (probe?.ok && Array.isArray(probe.candles) && probe.candles.length > 0) {
+          return ok({ ticker, cik: null, name: ticker, sic: null, industry: null, priceOnly: true });
+        }
+      } catch { /* fall through to the not-found error */ }
+    }
+    return fail(`No company named '${ticker}' was found in the SEC company list. Check the ticker and try again.`);
+  }
   const cik = padCik(entry.cik ?? entry.CIK);
   let sic = null;
   let industry = null;
@@ -124,7 +137,7 @@ async function resolveTicker(args, deps) {
       }
     } catch { /* SIC/industry are extras; a failure here is not fatal */ }
   }
-  return ok({ cik, name: entry.name ?? entry.title ?? null, sic, industry });
+  return ok({ cik, name: entry.name ?? entry.title ?? null, sic, industry, priceOnly: false });
 }
 
 // ---------- get_fundamentals ----------
@@ -682,11 +695,11 @@ async function getDcfSensitivity(args, deps) {
 export const TOOLS = [
   {
     name: "resolve_ticker",
-    description: "Resolve a ticker symbol to its 10-digit SEC CIK, company name and SIC industry. Call this before get_fundamentals.",
+    description: "Resolve a ticker symbol to its 10-digit SEC CIK, company name and SIC industry. Call this before get_fundamentals. A symbol that trades but has no SEC CIK (for example an ETF) returns a price-only result with cik null and priceOnly true.",
     parameters: [{ name: "ticker", type: "string", required: true, description: "Ticker symbol, e.g. AAPL" }],
     required: ["ticker"],
     readOnly: true,
-    returns: "{ cik, name, sic, industry }",
+    returns: "{ cik, name, sic, industry, priceOnly }",
     run: resolveTicker,
   },
   {

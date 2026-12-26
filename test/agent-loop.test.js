@@ -4,6 +4,7 @@ import { runAgent } from "../src/agent/loop.js";
 
 const action = (tool, args, thought = "Next step") => JSON.stringify({ thought, action: { tool, args } });
 const final = (text) => JSON.stringify({ thought: "I have enough evidence", final: text });
+const clarify = (question, fields) => JSON.stringify({ thought: "I need the user before assuming a number", clarify: { question, fields } });
 
 function scriptedLlm(replies) {
   const queue = [...replies];
@@ -133,7 +134,10 @@ test("loop: a throwing llm stops with llm_error", async () => {
 });
 
 test("loop: a failing checkAnswer keeps the answer but sets answerWarning", async () => {
-  const llm = scriptedLlm([final("NVDA revenue grew by 42% last year.")]);
+  const llm = scriptedLlm([
+    final("NVDA revenue grew by 42% last year."),
+    final("NVDA revenue still grew by 43% last year."),
+  ]);
   const result = await runAgent({
     question: "NVDA growth?",
     llm,
@@ -142,6 +146,105 @@ test("loop: a failing checkAnswer keeps the answer but sets answerWarning", asyn
   });
   assert.equal(result.stopped, "final");
   assert.match(result.answerWarning, /42/);
+  // One repair was attempted; the restated answer still failed the check.
+  assert.equal(result.repairs, 1);
+  assert.equal(llm.calls.length, 2);
+});
+
+test("loop: an untraced final is repaired once and the warning clears", async () => {
+  const llm = scriptedLlm([
+    action("get_fundamentals", { cik: "0001045815" }),
+    final("NVDA revenue grew by 42% last year."),
+    final("NVDA revenue grew by 5.3% last year."),
+  ]);
+  const result = await runAgent({
+    question: "NVDA growth?",
+    llm,
+    tools: fakeTools({
+      get_fundamentals: async () => ({ ok: true, result: { metrics: { revenue_growth_yoy: 5.3 } } }),
+    }),
+    checkAnswer: async (text) => (text.includes("5.3")
+      ? { ok: true, warning: null }
+      : { ok: false, warning: "This answer contains figures we could not trace to a tool result: 42. Treat them with caution." }),
+  });
+  assert.equal(result.stopped, "final");
+  assert.match(result.final, /5\.3%/);
+  assert.equal(result.answerWarning, null);
+  assert.equal(result.repairs, 1);
+  // The repair prompt fed the untraced figure back to the model.
+  assert.match(JSON.stringify(llm.calls[2]), /42/);
+  assert.equal(llm.calls.length, 3);
+});
+
+test("loop: a clarify reply pauses, records the answers, and resumes", async () => {
+  const seen = [];
+  const llm = scriptedLlm([
+    action("resolve_ticker", { ticker: "NVDA" }),
+    clarify("What growth rate should I assume?", [{ name: "growth", label: "Annual growth rate", type: "percent" }]),
+    action("run_dcf", { ticker: "NVDA", fcfBase: 100, shares: 5, netDebt: 10, growth: 8, discountRate: 10 }),
+    final("The DCF fair value is 20.5 per share."),
+  ]);
+  const result = await runAgent({
+    question: "Run a DCF on NVDA",
+    llm,
+    tools: fakeTools({
+      resolve_ticker: async () => ({ ok: true, result: { cik: "0001045815" } }),
+      run_dcf: async (args) => ({ ok: true, result: { fairValue: 20.5, growth: args.growth } }),
+    }),
+    onStep: (step) => seen.push(step),
+    onClarify: async (request) => {
+      assert.equal(request.clarify.question, "What growth rate should I assume?");
+      return { answers: { growth: 8 } };
+    },
+  });
+  assert.equal(result.stopped, "final");
+  assert.equal(result.steps.length, 3);
+  assert.equal(result.steps[1].tool, "clarify");
+  assert.deepEqual(result.steps[1].result, { answers: { growth: 8 } });
+  assert.equal(seen.length, 3);
+  // The run_dcf call used the user's answer, and the model saw it fed back.
+  assert.equal(result.steps[2].args.growth, 8);
+  const answersMessage = llm.calls[2].find((m) => m.content.startsWith("User answers:"));
+  assert.deepEqual(JSON.parse(answersMessage.content.slice("User answers: ".length)), { growth: 8 });
+});
+
+test("loop: a clarify without a handler stops as clarify_unavailable", async () => {
+  const llm = scriptedLlm([clarify("What growth rate should I assume?", [{ name: "growth", label: "Growth" }])]);
+  const result = await runAgent({ question: "Run a DCF on NVDA", llm, tools: fakeTools({}) });
+  assert.equal(result.stopped, "clarify_unavailable");
+  assert.equal(result.final, null);
+  assert.equal(result.clarification.question, "What growth rate should I assume?");
+  assert.equal(llm.calls.length, 1);
+});
+
+test("loop: a cancelled clarification stops the run", async () => {
+  const llm = scriptedLlm([clarify("What growth rate should I assume?", [{ name: "growth", label: "Growth" }])]);
+  const result = await runAgent({
+    question: "Run a DCF on NVDA",
+    llm,
+    tools: fakeTools({}),
+    onClarify: async () => ({ cancelled: true }),
+  });
+  assert.equal(result.stopped, "clarify_cancelled");
+  assert.equal(result.final, null);
+});
+
+test("loop: repeated clarifications stop at the cap", async () => {
+  const llm = scriptedLlm([
+    clarify("What growth rate should I assume?", [{ name: "growth", label: "Growth" }]),
+    clarify("What discount rate should I assume?", [{ name: "discountRate", label: "Discount rate" }]),
+    clarify("What growth rate should I assume?", [{ name: "growth", label: "Growth" }]),
+    final("Should never reach this answer."),
+  ]);
+  const result = await runAgent({
+    question: "Run a DCF on NVDA",
+    llm,
+    tools: fakeTools({}),
+    onClarify: async () => ({ answers: { growth: 8 } }),
+  });
+  assert.equal(result.stopped, "clarify_limit");
+  assert.equal(result.steps.length, 2);
+  assert.equal(llm.calls.length, 3);
 });
 
 test("loop: context reaches the first model call as the default company", async () => {

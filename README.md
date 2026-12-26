@@ -78,13 +78,17 @@ call, one at a time, instead of receiving a prebuilt prompt:
   The portfolio/watchlist tools read the same local `chrome.storage.local`
   stores as the dashboard, so answers about “my holdings” are grounded in
   this device only.
-- **Loop** (`src/agent/loop.js`): at most 8 steps, one retry after an
+- **Loop** (`src/agent/loop.js`): at most 8 tool steps, one retry after an
   invalid reply, the first tool failure stops the run, and aborting the
-  run stops it. Every step (thought, args, result or error) is shown live
-  and recorded in a downloadable Markdown trace.
+  run stops it. A `clarify` reply pauses the loop and asks the user in the
+  Agent tab (up to twice per run) instead of letting the model invent an
+  assumption — the answers are recorded in the trace. Every step (thought,
+  args, result or error) is shown live and recorded in a downloadable
+  Markdown trace.
 - **Answer check** (`src/agent/answer-check.js`): every number in the final
   answer must trace to a tool result (the same rule as report validation).
-  An untraced figure keeps the answer visible but adds a warning beside it.
+  An untraced figure is fed back once so the model can restate the answer;
+  the warning beside it appears only if the repair also fails.
 
 A question that names no company defaults to the company whose analysis is
 loaded in the dashboard (its ticker and name are passed as context); a
