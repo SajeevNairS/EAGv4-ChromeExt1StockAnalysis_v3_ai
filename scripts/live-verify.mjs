@@ -1,7 +1,8 @@
 // scripts/live-verify.mjs — run REAL agent scenarios through runLive()
 // against the local model server and check the Phase 1/2 behaviors end to
 // end: clarify pause/resume, price-only resolution, loaded-company default,
-// named-company-wins, technicals, and portfolio grounding.
+// named-company-wins, technicals, portfolio grounding, the compound
+// compare_companies tool, and multi-turn conversation memory.
 //
 // Requires the vLLM server up (default http://127.0.0.1:8000/v1/ — 127.0.0.1
 // avoids a localhost IPv6 resolution hang seen on this machine; override
@@ -10,7 +11,7 @@
 // the fetchPrices fallback when Stooq is blocked); holdings/watchlist are
 // sample data injected as deps because there is no chrome.storage in Node.
 //
-//   node scripts/live-verify.mjs clarify|spy|default|named|overbought|portfolio
+//   node scripts/live-verify.mjs clarify|spy|default|named|overbought|portfolio|compare|followup
 //   node scripts/live-verify.mjs all
 //   node scripts/live-verify.mjs clarify --out docs/agent-trace-live.md
 //
@@ -18,6 +19,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { runLive } from "../src/agent/run-live.js";
 import { createTrace } from "../src/agent/trace.js";
+import { addExchange } from "../src/agent/memory.js";
 import { makeStreamingTransport } from "../src/llm/client.js";
 import { fetchTickerMap, fetchSubmissions } from "../src/sources/sec-source.js";
 import { assembleFundamentals } from "../src/sources/fundamentals.js";
@@ -150,21 +152,55 @@ const SCENARIOS = {
       return failures;
     },
   },
+  compare: {
+    question: "Compare NVDA and AMD on fundamentals and health.",
+    check(result) {
+      const failures = [];
+      const call = result.steps.find((s) => s.tool === "compare_companies");
+      if (!call) failures.push("no compare_companies step — the model should use the compound tool instead of per-company calls");
+      else if (!["NVDA", "AMD"].every((t) => (call.args?.tickers ?? []).includes(t))) {
+        failures.push(`compare_companies did not cover NVDA and AMD: ${JSON.stringify(call.args)}`);
+      }
+      if (result.stopped !== "final" || !result.final) failures.push(`run did not finish (stopped=${result.stopped})`);
+      return failures;
+    },
+  },
+  // Multi-turn: the second question only makes sense with the first run in
+  // memory. check receives both results, in order.
+  followup: {
+    turns: [
+      { question: "What are NVDA's fundamentals and health score?" },
+      { question: "and how does it compare to AMD?" },
+    ],
+    check(results) {
+      const failures = [];
+      const [first, second] = results;
+      if (!hasTool(first, "get_fundamentals") && !hasTool(first, "compare_companies")) failures.push("first turn fetched no fundamentals");
+      if (first.stopped !== "final" || !first.final) failures.push(`first turn did not finish (stopped=${first.stopped})`);
+      const secondTouchedAmd = hasTool(second, "compare_companies")
+        ? (second.steps.find((s) => s.tool === "compare_companies")?.args?.tickers ?? []).includes("AMD")
+        : second.steps.some((s) => s.args?.ticker === "AMD" || s.args?.cik === "0000002488");
+      if (!secondTouchedAmd) failures.push("second turn never looked at AMD — history did not carry NVDA over");
+      if (second.stopped !== "final" || !second.final) failures.push(`second turn did not finish (stopped=${second.stopped})`);
+      return failures;
+    },
+  },
 };
 
-async function runScenario(name, outPath) {
-  const scenario = SCENARIOS[name];
-  if (!scenario) throw new Error(`unknown scenario "${name}" (known: ${Object.keys(SCENARIOS).join(", ")})`);
-  console.log(`\n=== ${name}: "${scenario.question}"${scenario.context ? ` (loaded: ${scenario.context.ticker})` : ""} ===`);
+// One runLive turn (optionally with prior exchanges in memory), logging its
+// steps and returning the result. The caller decides what to do with it.
+async function runTurn({ question, context, history }, label) {
+  console.log(`\n=== ${label}: "${question}"${context ? ` (loaded: ${context.ticker})` : ""}${history?.length ? ` (history: ${history.length} exchange(s))` : ""} ===`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  const trace = createTrace(scenario.question);
+  const trace = createTrace(question);
   const started = Date.now();
   let result;
   try {
     result = await runLive({
-      question: scenario.question,
-      context: scenario.context,
+      question,
+      context,
+      history,
       peerSets,
       signal: controller.signal,
       onClarify: autoClarify,
@@ -184,6 +220,29 @@ async function runScenario(name, outPath) {
   if (result.error) console.log(`  error: ${result.error}`);
   if (result.answerWarning) console.log(`  answerWarning: ${result.answerWarning}`);
   if (result.final) console.log(`  final: ${result.final}`);
+  return { result, trace };
+}
+
+async function runScenario(name, outPath) {
+  const scenario = SCENARIOS[name];
+  if (!scenario) throw new Error(`unknown scenario "${name}" (known: ${Object.keys(SCENARIOS).join(", ")})`);
+  if (Array.isArray(scenario.turns)) {
+    // Multi-turn: thread each settled run into memory for the next turn,
+    // the same way the dashboard does.
+    let history = [];
+    const results = [];
+    for (let i = 0; i < scenario.turns.length; i += 1) {
+      const { result } = await runTurn({ ...scenario.turns[i], history }, `${name} turn ${i + 1}`);
+      results.push(result);
+      if (result.final || result.steps?.length) {
+        history = addExchange(history, { question: scenario.turns[i].question, steps: result.steps, final: result.final, stopped: result.stopped });
+      }
+    }
+    const failures = scenario.check(results);
+    console.log(failures.length ? `  FAIL: ${failures.join(" | ")}` : "  PASS");
+    return failures.length === 0;
+  }
+  const { result, trace } = await runTurn({ question: scenario.question, context: scenario.context }, name);
   if (outPath) {
     writeFileSync(outPath, `> **Live run** — model \`${MODEL}\`, endpoint \`${BASE_URL}\`, ${new Date().toISOString().slice(0, 10)}. Captured by scripts/live-verify.mjs (clarify answers supplied by the script's autoClarify stand-in for the dashboard form).\n\n${trace.toMarkdown()}`, "utf8");
     console.log(`  trace written to ${outPath}`);

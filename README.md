@@ -69,10 +69,14 @@ local model. Ask a question (for example *"Compare NVDA and AMD on valuation
 and say which looks better supported"*) and the model decides which tools to
 call, one at a time, instead of receiving a prebuilt prompt:
 
-- **Tools** (`src/agent/tools.js`, all read-only, twelve): `resolve_ticker`,
+- **Tools** (`src/agent/tools.js`, all read-only, fourteen): `resolve_ticker`,
   `get_fundamentals`, `get_price_history`, `run_dcf`, `compare_peers`,
   `get_portfolio`, `get_watchlist`, `get_technicals`, `get_seasonality`,
-  `get_recent_filings`, `get_market_movers`, and `get_dcf_sensitivity`.
+  `get_recent_filings`, `get_market_movers`, `get_dcf_sensitivity`,
+  `compare_companies`, and `compare_dcfs`. The last two are compound tools:
+  fundamentals side by side, and DCF values on shared assumptions, for
+  2–4 tickers in a single step (with per-row degradation when a company
+  cannot be loaded).
   Every figure is delegated to the deterministic `src/lib/` modules used by
   the dashboard; unavailable values come back as `null`, never estimates.
   The portfolio/watchlist tools read the same local `chrome.storage.local`
@@ -92,7 +96,12 @@ call, one at a time, instead of receiving a prebuilt prompt:
 
 A question that names no company defaults to the company whose analysis is
 loaded in the dashboard (its ticker and name are passed as context); a
-company named in the question always wins.
+company named in the question always wins. The Agent tab also remembers the
+last four exchanges on the loaded ticker (`src/agent/memory.js`): each is
+stored as a summary — question, final answer, tools used — without
+re-sending tool results, so follow-ups such as *“and how does it compare
+to AMD?”* work without restating the company; loading a different ticker
+resets the memory.
 
 The Agent tab uses the same model settings as reports — set the URL and
 model in **Settings** (for this project
@@ -228,7 +237,7 @@ start a new run from the tools actually used.
 ## Tests
 
 ```powershell
-node --test test/*.test.js   # 309 tests
+node --test test/*.test.js   # 442 tests
 ```
 
 Pure logic lives in `src/lib/*` and the prompt/schema modules in `src/llm/*`

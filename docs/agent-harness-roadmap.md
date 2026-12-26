@@ -142,6 +142,16 @@ Constraint to respect: the 32K token budget — history must be summarized,
 and `loadTicker` should still reset it (stale company context is worse than
 no context).
 
+*Implemented (Wave 2):* `src/agent/memory.js` — each settled run is stored
+as one summarized exchange (question, truncated final answer, how it
+stopped, deduplicated tool list; tool results are never re-sent). The
+dashboard keeps the newest 4 exchanges in memory only and threads them
+through `runLive` → `runAgent` → `buildAgentMessages`, between the system
+prompt and the current question; `loadTicker` still resets the history.
+The prompt warns that earlier numbers may be stale and must be re-fetched.
+Tests: `test/agent-memory.test.js`. Live-verified by the multi-turn
+`followup` scenario in `scripts/live-verify.mjs`.
+
 ### 7. Batch / compound tools before parallel calls
 
 The one-action-per-step rule plus the 8-step cap means a two-company
@@ -156,6 +166,18 @@ preference:
    bounded-concurrency pool in `src/lib/batch.js` for exactly this
    pattern). More harness complexity — do this only if compound tools prove
    insufficient.
+
+*Implemented (Wave 2, option 1 only):* `compare_companies` (2–4 tickers,
+fundamentals + health + latest close, one ticker-map load) and
+`compare_dcfs` (DCF values on shared growth/discount-rate assumptions, with
+FCF/shares/net-debt pulled from SEC fundamentals and the price from the
+price source). Both degrade per-row on a bad company instead of sinking the
+call, and fail only when no row can be produced. `fundamentalsSummary` and
+`dcfBaseResult` were factored out of `get_fundamentals`/`run_dcf` to share
+the logic. Parallel actions (option 2) remain deferred: the compound tools
+cover the two-company case in one step. Tests:
+`test/agent-tools.test.js`. Live-verified by the `compare` scenario in
+`scripts/live-verify.mjs`.
 
 ### 8. Enforce "don't repeat a call" in the loop, not just in the prompt
 
@@ -256,7 +278,9 @@ read-only is the defensible choice.
 4. **Follow-up chips**, **loop-level result cache**, **trace persistence**
    — cheap polish. *(Done — Wave 1.)*
 5. **Conversation memory**, then **compound/parallel tools** — only if
-   step usage and user testing show the 8-step cap biting.
+   step usage and user testing show the 8-step cap biting. *(Done — Wave 2:
+   bounded summarized history and `compare_companies`/`compare_dcfs`.
+   Parallel actions still deferred.)*
 
 In short: the harness's next leap isn't a smarter loop — it's **more of
 the product's own deterministic intelligence made available as tools**,
