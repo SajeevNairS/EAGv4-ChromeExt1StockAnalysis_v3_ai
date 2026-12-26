@@ -3,6 +3,7 @@
 // by the caller so this module never owns a network call and can be
 // tested with a fake response. No chrome/window/document access.
 import { createSSEParser } from "./sse.js";
+import { DEFAULT_MAX_TOKENS } from "../sources/settings.js";
 
 function isAbortError(err) {
   return err?.name === "AbortError" || err?.code === 20;
@@ -19,6 +20,9 @@ export async function streamChat({ messages, settings, onDelta, onDone, onError,
   const baseUrl = settings?.baseUrl ?? "http://localhost:11434/v1/chat/completions";
   const model = settings?.model ?? "";
   const temperature = Number.isFinite(settings?.temperature) ? settings.temperature : 0;
+  // 32K by default so long fact sheets / agent traces are not cut short by
+  // the server's smaller built-in default; a valid stored value wins.
+  const maxTokens = Number.isInteger(settings?.maxTokens) && settings.maxTokens > 0 ? settings.maxTokens : DEFAULT_MAX_TOKENS;
   const doFetch = fetchFn ?? globalThis.fetch;
   if (typeof doFetch !== "function") {
     onError?.(new Error(`No fetch implementation is available to call ${baseUrl}.`));
@@ -32,7 +36,7 @@ export async function streamChat({ messages, settings, onDelta, onDone, onError,
       // stream_options asks OpenAI-compatible servers (vLLM, Ollama) to send a
       // trailing usage chunk; without it they stream text only and the token
       // counts in the report never populate.
-      body: JSON.stringify({ model, messages, temperature, stream: true, stream_options: { include_usage: true } }),
+      body: JSON.stringify({ model, messages, temperature, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } }),
       signal,
     });
   } catch (err) {

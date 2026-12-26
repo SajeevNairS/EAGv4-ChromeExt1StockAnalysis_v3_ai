@@ -39,13 +39,28 @@ test("saveSettings merges without clobbering existing fields", async () => {
   assert.equal(s.temperature, 0);
 });
 
-test("getModelConfig returns only the three model fields", async () => {
-  const storage = fakeStorage({ "el:settings": { model: "m", temperature: 0.5, baseUrl: "http://127.0.0.1:1234/v1/chat/completions" } });
+test("getModelConfig returns only the model fields", async () => {
+  const storage = fakeStorage({ "el:settings": { model: "m", temperature: 0.5, baseUrl: "http://127.0.0.1:1234/v1/chat/completions", maxTokens: 16384 } });
   assert.deepEqual(await getModelConfig({ storage }), {
     baseUrl: "http://127.0.0.1:1234/v1/chat/completions",
     model: "m",
     temperature: 0.5,
+    maxTokens: 16384,
   });
+});
+
+test("maxTokens defaults to 32768 (32K) and stored values merge over it", async () => {
+  assert.equal(DEFAULT_SETTINGS.maxTokens, 32768);
+  assert.equal((await getSettings({ storage: fakeStorage() })).maxTokens, 32768);
+  const stored = await getSettings({ storage: fakeStorage({ "el:settings": { maxTokens: 8192.9 } }) });
+  assert.equal(stored.maxTokens, 8192, "fractional stored values are floored");
+});
+
+test("invalid maxTokens values fall back to the 32K default", async () => {
+  for (const bad of [0, -1, NaN, "32768", null]) {
+    const s = await getSettings({ storage: fakeStorage({ "el:settings": { maxTokens: bad } }) });
+    assert.equal(s.maxTokens, 32768, `expected default for ${String(bad)}`);
+  }
 });
 
 test("isModelConfigured is false by default and for whitespace-only models", async () => {

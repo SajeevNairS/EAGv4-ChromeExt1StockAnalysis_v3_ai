@@ -4,12 +4,19 @@
 // Pure logic is kept here; the only chrome.* access is the default storage.
 export const SETTINGS_KEY = "el:settings";
 
+// Default token budget sent as `max_tokens` on every chat request. 32K
+// leaves room for the full fact sheet / agent trace without the server's
+// (often much smaller) default cutting the reply short. Lower it in
+// Settings if the local server's context window is smaller than this.
+export const DEFAULT_MAX_TOKENS = 32768;
+
 export const DEFAULT_SETTINGS = {
   benchmark: "SPY",
   demoMode: false,
   baseUrl: "http://localhost:11434/v1/chat/completions",
   model: "",
   temperature: 0,
+  maxTokens: DEFAULT_MAX_TOKENS,
 };
 
 function storageFor(deps) {
@@ -32,6 +39,7 @@ export function mergeSettings(stored) {
     }
     if (typeof stored.model === "string") merged.model = stored.model.trim();
     if (Number.isFinite(stored.temperature)) merged.temperature = stored.temperature;
+    if (Number.isFinite(stored.maxTokens) && stored.maxTokens > 0) merged.maxTokens = Math.floor(stored.maxTokens);
   }
   return merged;
 }
@@ -64,7 +72,7 @@ export async function saveSettings(partial, deps = {}) {
 
 export async function getModelConfig(deps = {}) {
   const settings = await getSettings(deps);
-  return { baseUrl: settings.baseUrl, model: settings.model, temperature: settings.temperature };
+  return { baseUrl: settings.baseUrl, model: settings.model, temperature: settings.temperature, maxTokens: settings.maxTokens };
 }
 
 // True only when a model name has been entered. No network call: a model

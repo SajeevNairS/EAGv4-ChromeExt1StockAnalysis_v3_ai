@@ -42,6 +42,7 @@ test("streams deltas and reports the full text on [DONE]", async () => {
       assert.equal(body.stream, true);
       assert.deepEqual(body.stream_options, { include_usage: true });
       assert.equal(body.temperature, 0);
+      assert.equal(body.max_tokens, 32768, "32K default when settings omit maxTokens");
       return sseResponse([frame("Hel"), frame("lo"), "data: [DONE]\n"]);
     },
     onDelta: (d) => deltas.push(d),
@@ -51,6 +52,18 @@ test("streams deltas and reports the full text on [DONE]", async () => {
   assert.deepEqual(deltas, ["Hel", "lo"]);
   assert.equal(done.fullText, "Hello");
   assert.equal(done.unparsedFrames, 0);
+});
+
+test("an explicit maxTokens is sent, and an invalid one falls back to 32768", async () => {
+  const seen = [];
+  const capture = async (url, options) => {
+    seen.push(JSON.parse(options.body).max_tokens);
+    return sseResponse([frame("ok"), "data: [DONE]\n"]);
+  };
+  await streamChat({ messages: [], settings: { ...SETTINGS, maxTokens: 4096 }, fetchFn: capture, onError: () => assert.fail("onError must not fire") });
+  await streamChat({ messages: [], settings: { ...SETTINGS, maxTokens: 0 }, fetchFn: capture, onError: () => assert.fail("onError must not fire") });
+  await streamChat({ messages: [], settings: { ...SETTINGS, maxTokens: 8192.5 }, fetchFn: capture, onError: () => assert.fail("onError must not fire") });
+  assert.deepEqual(seen, [4096, 32768, 32768]);
 });
 
 test("usage frames are reported via onUsage and onDone", async () => {

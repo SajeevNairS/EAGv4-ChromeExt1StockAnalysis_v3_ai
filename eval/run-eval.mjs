@@ -69,7 +69,7 @@ async function callModel(model, messages) {
       "Content-Type": "application/json",
       ...(model.apiKey ? { Authorization: `Bearer ${model.apiKey}` } : {}),
     },
-    body: JSON.stringify({ model: model.name, messages, temperature: 0, stream: false }),
+    body: JSON.stringify({ model: model.name, messages, temperature: 0, max_tokens: Number.isFinite(model.maxTokens) && model.maxTokens > 0 ? Math.floor(model.maxTokens) : 32768, stream: false }),
   });
   if (!response.ok) {
     const err = new Error(`HTTP ${response.status}`);
