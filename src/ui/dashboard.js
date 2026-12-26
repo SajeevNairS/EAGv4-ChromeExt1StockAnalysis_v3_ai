@@ -27,6 +27,7 @@ import { PROSE_SECTIONS } from "../llm/report-schema.js";
 import { getReportEntry, setReport } from "../sources/report-cache.js";
 import { runLive } from "../agent/run-live.js";
 import { createTrace } from "../agent/trace.js";
+import { suggestFollowUps } from "../agent/follow-ups.js";
 
 // Price quotes load in batches of this many concurrent calls, matched to
 // the shared price gate in price-source.js (max 3 network loads at once,
@@ -1410,6 +1411,35 @@ function askAgentClarification({ thought, clarify, signal }) {
   });
 }
 
+// Suggested follow-ups under a final answer: template-based chips from the
+// tools actually used (src/agent/follow-ups.js), no extra model call.
+// Built with DOM APIs so chip text never passes through innerHTML; clicking
+// one drops it into the question box and starts a new run.
+function renderFollowUpChips(question, result) {
+  const chips = suggestFollowUps({ question, steps: result.steps, ticker: state.ticker });
+  if (chips.length === 0) return;
+  const wrap = document.createElement("div");
+  wrap.className = "agent-follow-ups";
+  const label = document.createElement("p");
+  label.className = "agent-follow-ups-label";
+  label.textContent = "Try next:";
+  wrap.append(label);
+  for (const chip of chips) {
+    const btn = document.createElement("button");
+    btn.className = "btn agent-chip";
+    btn.type = "button";
+    btn.textContent = chip;
+    btn.addEventListener("click", () => {
+      const input = $("agentQuestion");
+      if (!input) return;
+      input.value = chip;
+      runAgentQuestion();
+    });
+    wrap.append(btn);
+  }
+  $("agentOutput")?.append(wrap);
+}
+
 function downloadAgentTrace(trace) {
   const blob = new Blob([trace.toMarkdown()], { type: "text/markdown" });
   const url = URL.createObjectURL(blob);
@@ -1478,6 +1508,7 @@ async function runAgentQuestion() {
       ${result.answerWarning ? `<p class="agent-warning">${escapeHtml(result.answerWarning)}</p>` : ""}
       <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`;
     $("agentDownloadTrace")?.addEventListener("click", () => downloadAgentTrace(trace));
+    renderFollowUpChips(question, result);
     return;
   }
   output.innerHTML = `<h3>Agent stopped</h3>
