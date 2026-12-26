@@ -13,11 +13,19 @@ function errorMessage(err) {
   return err?.message ?? String(err);
 }
 
+// Accept either the full chat-completions URL or the OpenAI-compatible base
+// URL (e.g. http://localhost:8000/v1/): normalize to .../chat/completions
+// so entering the base URL in Settings works too. Mirrors eval/run-eval.mjs.
+export function chatCompletionsUrl(baseUrl) {
+  const base = String(baseUrl ?? "").replace(/\/+$/, "");
+  return base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
+}
+
 // Stream one chat completion. Calls onDelta for each text fragment,
 // onDone once when the stream ends, or onError once on a real failure.
 // Resolves (never throws) in all cases; an aborted request is quiet.
 export async function streamChat({ messages, settings, onDelta, onDone, onError, onUsage, signal, fetchFn } = {}) {
-  const baseUrl = settings?.baseUrl ?? "http://localhost:11434/v1/chat/completions";
+  const baseUrl = chatCompletionsUrl(settings?.baseUrl ?? "http://localhost:8000/v1/chat/completions");
   const model = settings?.model ?? "";
   const temperature = Number.isFinite(settings?.temperature) ? settings.temperature : 0;
   // 32K by default so long fact sheets / agent traces are not cut short by

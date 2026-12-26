@@ -37,7 +37,7 @@ async function init() {
       return;
     }
     if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
-      showModelError("The chat completions URL must start with http:// (for example http://localhost:11434/v1/chat/completions).");
+      showModelError("The endpoint URL must start with http:// (for example http://localhost:8000/v1/ — the /chat/completions path is added automatically).");
       return;
     }
     if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {

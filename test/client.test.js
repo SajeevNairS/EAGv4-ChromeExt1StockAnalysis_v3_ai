@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { streamChat } from "../src/llm/client.js";
+import { streamChat, chatCompletionsUrl } from "../src/llm/client.js";
 
 const SETTINGS = { baseUrl: "http://localhost:11434/v1/chat/completions", model: "llama3.1:8b", temperature: 0 };
 
@@ -52,6 +52,24 @@ test("streams deltas and reports the full text on [DONE]", async () => {
   assert.deepEqual(deltas, ["Hel", "lo"]);
   assert.equal(done.fullText, "Hello");
   assert.equal(done.unparsedFrames, 0);
+});
+
+test("chatCompletionsUrl normalizes base and full URLs", () => {
+  assert.equal(chatCompletionsUrl("http://localhost:8000/v1/"), "http://localhost:8000/v1/chat/completions");
+  assert.equal(chatCompletionsUrl("http://localhost:8000/v1"), "http://localhost:8000/v1/chat/completions");
+  assert.equal(chatCompletionsUrl("http://localhost:8000/v1/chat/completions"), "http://localhost:8000/v1/chat/completions");
+  assert.equal(chatCompletionsUrl("http://localhost:8000/v1/chat/completions/"), "http://localhost:8000/v1/chat/completions");
+});
+
+test("streamChat accepts the base URL and posts to /chat/completions", async () => {
+  const seen = [];
+  await streamChat({
+    messages: [{ role: "user", content: "hi" }],
+    settings: { ...SETTINGS, baseUrl: "http://127.0.0.1:8000/v1/" },
+    fetchFn: async (url) => { seen.push(url); return sseResponse([frame("ok"), "data: [DONE]\n"]); },
+    onError: () => assert.fail("onError must not fire"),
+  });
+  assert.deepEqual(seen, ["http://127.0.0.1:8000/v1/chat/completions"]);
 });
 
 test("an explicit maxTokens is sent, and an invalid one falls back to 32768", async () => {

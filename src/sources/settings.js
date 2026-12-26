@@ -13,7 +13,7 @@ export const DEFAULT_MAX_TOKENS = 32768;
 export const DEFAULT_SETTINGS = {
   benchmark: "SPY",
   demoMode: false,
-  baseUrl: "http://localhost:11434/v1/chat/completions",
+  baseUrl: "http://localhost:8000/v1/chat/completions",
   model: "",
   temperature: 0,
   maxTokens: DEFAULT_MAX_TOKENS,

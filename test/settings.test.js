@@ -19,6 +19,10 @@ test("defaults when storage is empty", async () => {
   assert.deepEqual(s, DEFAULT_SETTINGS);
 });
 
+test("default endpoint is this project's vLLM server", () => {
+  assert.equal(DEFAULT_SETTINGS.baseUrl, "http://localhost:8000/v1/chat/completions");
+});
+
 test("stored values merge over defaults and unknown keys are dropped", async () => {
   const storage = fakeStorage({ "el:settings": { model: "llama3.1:8b", temperature: 0.2, junk: 1 } });
   const s = await getSettings({ storage });
