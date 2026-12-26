@@ -110,7 +110,10 @@ A live trace from the local model (`muse-glimmer-1.5-30b` at
 `node scripts/live-verify.mjs clarify --out docs/agent-trace-live.md` (the
 same script runs the full live verification suite), or download a trace
 from the Agent tab. `node scripts/capture-agent-trace.mjs` still produces
-a scripted-LLM example trace when the server is down.
+a scripted-LLM example trace when the server is down. Finished runs are
+also kept in a **Recent traces** history in the Agent tab (last 20, 30 days)
+and shown with token usage; follow-up suggestion chips under each answer
+start a new run from the tools actually used.
 
 ## Layout
 

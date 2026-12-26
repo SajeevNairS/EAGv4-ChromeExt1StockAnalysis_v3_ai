@@ -2,7 +2,9 @@
 
 Status: **Tier 1, items 1–5 implemented** (seven new read-only tools, the
 `clarify` action, answer-check repair, and price-only resolution — see
-below); Tiers 2–3 remain proposed. This document records an
+below), plus **Wave 1 polish: items 8, 9 and 10 implemented** (loop result
+cache, follow-up chips, trace persistence + usage display — see below);
+Tier 2 items 6–7 and Tiers 3 remain proposed. This document records an
 evaluation of additional agentic-harness features for Equity Lens, grounded
 in the current code: the harness in `src/agent/`, the original five read-only
 tools, the tier-one calculators in `src/lib/`, and the dashboard features
@@ -163,6 +165,13 @@ but nothing enforces it. A per-run result cache keyed by
 calls on a 30B local model where every step costs seconds. Cheap, zero UI
 impact.
 
+*Implemented:* a per-run `Map` keyed by tool + stably-serialized arguments
+(sorted keys recursively) in `src/agent/loop.js`. Only successful results
+are cached; failures retry. Cached hits still record a step (marked
+`cached`) and feed the model, so the trace and answer check are unchanged.
+Live-verified: `node scripts/live-verify.mjs all` (6/6). Tests:
+`test/agent-loop.test.js`.
+
 ### 9. Suggested follow-up questions
 
 After each final answer, show 2–3 clickable follow-up chips derived from
@@ -170,6 +179,11 @@ the tools actually used (e.g. after a DCF run: *"Sensitivity to a 1pp
 higher discount rate?"*, *"How do peers compare?"*). Template-based from
 the step trace — no extra model call needed, and it teaches users what the
 agent can do. Highest value-per-effort UI addition.
+
+*Implemented:* `src/agent/follow-ups.js` (pure, template-based from the
+successful steps; failed steps do not count as coverage) rendered as
+chips in the Agent tab. Clicking one drops it into the question box and
+starts a new run. Tests: `test/agent-follow-ups.test.js`.
 
 ### 10. Persist traces and show token usage
 
@@ -181,6 +195,14 @@ agent can do. Highest value-per-effort UI addition.
   per run (and warning as the 32K budget is approached) would make the
   agent's cost visible and debuggable — especially useful when evaluating
   a local 30B model.
+
+*Implemented:* `src/sources/agent-trace-store.js` (injectable storage,
+`chrome.storage.local` by default; newest first, cap 20, 30-day TTL) with
+a "Recent traces" section in the Agent tab (view/download/delete/clear).
+Usage frames are accumulated in `src/agent/run-live.js` and attached to the
+run result; the Agent tab shows in/out/total tokens and warns when a
+prompt reaches 80% of the configured budget. Tests:
+`test/agent-trace-store.test.js`, `test/agent-run-live.test.js`.
 
 
 ## Tier 3 — evaluate carefully before committing
@@ -232,7 +254,7 @@ read-only is the defensible choice.
    repair retry** — fix the two trust/UX flaws. *(Done.)*
 3. **Price-only resolution** — correctness gap for benchmarks/ETFs. *(Done.)*
 4. **Follow-up chips**, **loop-level result cache**, **trace persistence**
-   — cheap polish.
+   — cheap polish. *(Done — Wave 1.)*
 5. **Conversation memory**, then **compound/parallel tools** — only if
    step usage and user testing show the 8-step cap biting.
 
