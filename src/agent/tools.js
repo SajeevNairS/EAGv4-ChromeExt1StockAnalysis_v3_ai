@@ -1,4 +1,4 @@
-// src/agent/tools.js — the fourteen read-only tools the agent may call.
+// src/agent/tools.js — the fifteen read-only tools the agent may call.
 //
 // The model chooses tools and narrates; every number comes from a tier-one
 // calculator here. Tools never fetch the network themselves: data sources are
@@ -21,6 +21,7 @@ import { monthAverages, monthName, quarterlyRanking, seasonalityNote } from "../
 import { portfolioTotals } from "../lib/portfolio.js";
 import { normalizeWatchlist, watchlistQuote } from "../lib/watchlist.js";
 import { extractAlerts, ALERT_CAP, ALERT_WINDOW_DAYS } from "../sources/alerts.js";
+import { fundamentalsSummary, technicalSummary, buildCurrentAnalysis } from "./analysis-snapshot.js";
 
 export const TERMINAL_GROWTH = 0.03;
 export const PRICE_WINDOW_DEFAULT_DAYS = 365;
@@ -29,13 +30,6 @@ export const PRICE_WINDOW_MAX_DAYS = 1825;
 export const TECHNICALS_DEFAULT_DAYS = 730;
 export const SEASONALITY_DEFAULT_DAYS = 1825;
 export const SENSITIVITY_AXIS_MAX = 9;
-
-// Computed-metric keys that are percentages (rounded to one decimal).
-const PERCENT_KEYS = new Set([
-  "revenue_growth_yoy", "revenue_cagr_3y", "net_margin", "operating_margin",
-  "operating_margin_change_pp", "net_margin_change_pp", "eps_growth_yoy",
-  "eps_cagr_3y", "fcf_margin",
-]);
 
 const ok = (result) => ({ ok: true, result });
 const fail = (error) => ({ ok: false, error });
@@ -141,35 +135,8 @@ async function resolveTicker(args, deps) {
 }
 
 // ---------- get_fundamentals ----------
-
-// Build the get_fundamentals summary from an assembled SEC bundle: computed
-// metrics (percents rounded to one decimal), the unavailable metric names,
-// and the health score. { ok: false, reason } distinguishes "no bundle at
-// all" from "bundle present, but every metric unavailable".
-function fundamentalsSummary(assembled) {
-  if (!assembled?.ok || !isObject(assembled.metrics)) return { ok: false, reason: "no_source" };
-  const computed = computeMetrics(assembled);
-  const metrics = {};
-  const missing = [];
-  for (const [key, entry] of Object.entries(computed.metrics ?? {})) {
-    if (entry?.available && Number.isFinite(entry.value)) {
-      metrics[key] = PERCENT_KEYS.has(key) ? round1(entry.value) : entry.value;
-    } else {
-      missing.push(key);
-    }
-  }
-  if (Object.keys(metrics).length === 0) return { ok: false, reason: "no_usable" };
-  const health = healthScore(computed);
-  return {
-    ok: true,
-    latestFy: computed.latestFy ?? assembled.latestFy ?? null,
-    metrics,
-    missing,
-    metricCount: Object.keys(metrics).length,
-    missingCount: missing.length,
-    health: { score: health.score, total: health.total, label: health.label, criteria: health.criteria },
-  };
-}
+// The summary itself lives in analysis-snapshot.js (shared with
+// get_current_analysis); this handler only validates and fetches.
 
 async function getFundamentals(args, deps) {
   const cik = padCik(args?.cik);
@@ -510,34 +477,7 @@ async function getTechnicals(args, deps) {
   const fetched = await fetchCandles(deps, ticker);
   if (!fetched.ok) return fail(fetched.error);
   const window = windowCandles(fetched.candles, days);
-  const summary = momentumSummary(window);
-  const latest = window[window.length - 1];
-  const movingAverage = (m) => ({
-    available: m.available,
-    value: Number.isFinite(m.value) ? m.value : null,
-    above: m.available ? m.above : null,
-    window: m.window,
-  });
-  return ok({
-    ticker,
-    days,
-    latestDate: latest?.date ?? null,
-    latestClose: Number.isFinite(latest?.close) ? latest.close : null,
-    count: window.length,
-    rsi: { available: summary.rsi.available, value: round1(summary.rsi.value), period: summary.rsi.period },
-    ma50: movingAverage(summary.ma50),
-    ma200: movingAverage(summary.ma200),
-    range52w: {
-      available: summary.range.available,
-      high: Number.isFinite(summary.range.high) ? summary.range.high : null,
-      low: Number.isFinite(summary.range.low) ? summary.range.low : null,
-      positionPct: round1(summary.range.positionPct),
-      weeks: summary.range.weeks,
-    },
-    label: summary.label,
-    score: summary.score,
-    reasons: summary.reasons,
-  });
+  return ok({ ticker, days, ...technicalSummary(window) });
 }
 
 // ---------- get_seasonality ----------
@@ -927,6 +867,37 @@ async function compareDcfs(args, deps) {
   });
 }
 
+// ---------- get_current_analysis ----------
+
+// The analysis the dashboard has already rendered for the loaded company:
+// Fundamentals (metrics + health), Returns (1y/3y/5y), technicals, the
+// Valuation tab's current DCF inputs and results, the computed peer table
+// and the retained Report — read from the dashboard's state via the
+// injected getter, never re-fetched. This is the only way to see edited
+// DCF inputs or what the report concluded.
+//
+// "No analysis loaded" is a normal state, not a source outage, so it
+// returns { available: false } instead of failing: the loop stops on the
+// first tool failure, and a run must be able to fall back to resolve_ticker
+// and the other tools when nothing is loaded.
+async function getCurrentAnalysis(args, deps) {
+  void args;
+  if (typeof deps?.getCurrentAnalysis !== "function") {
+    return ok({ available: false, reason: "No loaded analysis is available: the dashboard has not supplied the current analysis. Load a ticker first." });
+  }
+  let input;
+  try {
+    input = await deps.getCurrentAnalysis();
+  } catch (err) {
+    return fail(`Could not read the loaded analysis: ${err?.message ?? String(err)}`);
+  }
+  if (input === null || input === undefined) {
+    return ok({ available: false, reason: "No company is loaded in the dashboard yet. Load a ticker first." });
+  }
+  const built = buildCurrentAnalysis(input);
+  return built.ok ? ok(built.result) : ok({ available: false, reason: built.error });
+}
+
 // ---------- Registry ----------
 
 export const TOOLS = [
@@ -1091,6 +1062,15 @@ export const TOOLS = [
     readOnly: true,
     returns: "{ tickers, count, growth, discountRate, terminalGrowth, companies: [{ ticker, name, cik, priceOnly, ok, fairValue, enterpriseValue, marginOfSafetyPct, price, inputsUsed, error }] }",
     run: compareDcfs,
+  },
+  {
+    name: "get_current_analysis",
+    description: "The analysis already rendered in the dashboard for the loaded company: latest price, SEC fundamentals and health score, 1/3/5-year returns, technicals, the Valuation tab's current DCF inputs and results (including user edits), the computed peer table and the retained Report (verdict, confidence, sections). Use first for questions about 'this stock', the tabs, the current DCF, or what the report concluded; a section is null when the tab has no data yet.",
+    parameters: [],
+    required: [],
+    readOnly: true,
+    returns: "{ available: false, reason } | { company, price, fundamentals, returns, technicals, valuation, peers, report }",
+    run: getCurrentAnalysis,
   },
 ];
 

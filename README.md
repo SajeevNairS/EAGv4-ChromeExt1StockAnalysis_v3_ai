@@ -71,14 +71,20 @@ local model. Ask a question (for example *"Compare NVDA and AMD on valuation
 and say which looks better supported"*) and the model decides which tools to
 call, one at a time, instead of receiving a prebuilt prompt:
 
-- **Tools** (`src/agent/tools.js`, all read-only, fourteen): `resolve_ticker`,
+- **Tools** (`src/agent/tools.js`, all read-only, fifteen): `resolve_ticker`,
   `get_fundamentals`, `get_price_history`, `run_dcf`, `compare_peers`,
   `get_portfolio`, `get_watchlist`, `get_technicals`, `get_seasonality`,
   `get_recent_filings`, `get_market_movers`, `get_dcf_sensitivity`,
-  `compare_companies`, and `compare_dcfs`. The last two are compound tools:
-  fundamentals side by side, and DCF values on shared assumptions, for
-  2–4 tickers in a single step (with per-row degradation when a company
-  cannot be loaded).
+  `compare_companies`, `compare_dcfs`, and `get_current_analysis`. The
+  compound tools cover fundamentals side by side and DCF values on shared
+  assumptions for 2–4 tickers in a single step (with per-row degradation
+  when a company cannot be loaded). `get_current_analysis` reads the
+  analysis the dashboard has already rendered — fundamentals, Returns,
+  technicals, the Valuation tab's current (possibly edited) DCF inputs and
+  results, the computed peer table, and the retained Report — from the
+  dashboard's own state (`src/agent/analysis-snapshot.js`) instead of
+  re-fetching the sources, so questions about “this stock” or what the
+  report concluded get the exact values the tabs show.
   Every figure is delegated to the deterministic `src/lib/` modules used by
   the dashboard; unavailable values come back as `null`, never estimates.
   The portfolio/watchlist tools read the same local `chrome.storage.local`
@@ -265,11 +271,13 @@ performs one-shot article extraction via `chrome.scripting` only when the user c
   Markdown trace. Every figure is delegated to the deterministic `src/lib/`
   calculators; the final answer must pass a number-trace check against the
   tool results, with one repair retry.
-- **Fourteen read-only tools** — fundamentals, price history, DCF, peers,
+- **Fifteen read-only tools** — fundamentals, price history, DCF, peers,
   portfolio, watchlist, technicals, seasonality, recent filings, market
   movers and DCF sensitivity, plus the compound `compare_companies` and
-  `compare_dcfs` (2–4 tickers in one step, per-row degradation). Price-only
-  tickers resolve to a price-only result instead of failing.
+  `compare_dcfs` (2–4 tickers in one step, per-row degradation) and
+  `get_current_analysis`, which answers from the rendered tabs' own state
+  (current DCF inputs, peer table, retained report). Price-only tickers
+  resolve to a price-only result instead of failing.
 - **Conversation** — a `clarify` action pauses the loop to ask the user for a
   missing assumption instead of inventing one; the tab remembers the last
   four exchanges on the loaded ticker (summarized, no tool results re-sent)
@@ -279,7 +287,7 @@ performs one-shot article extraction via `chrome.scripting` only when the user c
 - **Polish** — per-run result cache, completed traces persisted in
   `chrome.storage.local` (last 20, 30-day TTL) with a Recent traces section,
   and per-run token usage with a budget warning. Live verification
-  (`node scripts/live-verify.mjs all`) covers 8 scenarios against the local
+  (`node scripts/live-verify.mjs all`) covers 9 scenarios against the local
   vLLM server, including a multi-turn follow-up. Design notes in
   [docs/agent-harness-roadmap.md](docs/agent-harness-roadmap.md).
 

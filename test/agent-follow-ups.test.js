@@ -113,4 +113,14 @@ test("follow-ups: a compare_dcfs run invites a sensitivity grid for the loaded t
     ticker: "NVDA",
   });
   assert.equal(chips[0], "Show a DCF sensitivity grid for NVDA around those assumptions");
+
+test("follow-ups: a get_current_analysis run invites the peer comparison", () => {
+  const chips = suggestFollowUps({
+    question: "What does the current analysis say about the DCF?",
+    steps: [step("get_current_analysis", {}, { company: { ticker: "NVDA" } })],
+    ticker: "NVDA",
+  });
+  assert.ok(chips.includes("How do NVDA's peers compare on valuation?"));
+});
+
 });

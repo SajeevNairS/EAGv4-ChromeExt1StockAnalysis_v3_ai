@@ -34,6 +34,10 @@ export function suggestFollowUps({ question, steps, ticker: fallbackTicker } = {
   if (used.has("compare_companies") && !used.has("compare_dcfs")) {
     push("Run DCF valuations for these companies on the same growth and discount rate");
   }
+  // A run answered from the loaded analysis invites the peer view next.
+  if (used.has("get_current_analysis") && ticker && !used.has("compare_peers")) {
+    push(`How do ${ticker}'s peers compare on valuation?`);
+  }
   if (used.has("compare_dcfs") && !used.has("get_dcf_sensitivity") && ticker) {
     push(`Show a DCF sensitivity grid for ${ticker} around those assumptions`);
   }

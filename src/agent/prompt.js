@@ -23,6 +23,7 @@ export function getAgentSystemPrompt() {
     "- If resolve_ticker returns priceOnly: true (cik null, e.g. an ETF), use only price-based tools (get_price_history, get_technicals, get_seasonality). get_fundamentals needs a CIK and a DCF needs company filings, so neither applies.",
     "- Typical order: resolve_ticker, then get_fundamentals, get_price_history, run_dcf and/or compare_peers as the question needs.",
     "- For questions about the user's own data, use get_portfolio and get_watchlist directly; get_recent_filings with no ticker checks the portfolio holdings, and get_dcf_sensitivity explores what-if assumptions instead of repeated run_dcf calls.",
+    "- For questions about the analysis already loaded in the dashboard — 'this stock', the Fundamentals, Returns, Valuation, Peers or Report tabs, the current DCF, its inputs or margin of safety, or what the report concluded — call get_current_analysis first. It returns exactly what the tabs computed, including the Valuation tab's current (possibly edited) DCF inputs and a retained report. If it carries a valuation, answer from those inputs instead of asking for growth or discount rates. If it reports available: false, no analysis is loaded — fall back to resolve_ticker and the other tools as usual. Use the other tools only for a different company or data the snapshot does not carry. A null section means that tab has no data yet — say so, do not invent it.",
     "- This is education, not investment advice.",
     "",
     "Example action reply:",

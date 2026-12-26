@@ -105,7 +105,7 @@ function createUsageTracker() {
   };
 }
 
-export async function runLive({ question, onStep, onClarify, signal, peerSets, demo = false, deps: overrides, context, history } = {}) {
+export async function runLive({ question, onStep, onClarify, signal, peerSets, demo = false, deps: overrides, context, history, getCurrentAnalysis } = {}) {
   const getConfig = overrides?.getModelConfig ?? getModelConfig;
   const settings = await getConfig();
   if (!settings?.model) {
@@ -125,6 +125,10 @@ export async function runLive({ question, onStep, onClarify, signal, peerSets, d
   const toolDeps = overrides?.buildToolDeps
     ? await overrides.buildToolDeps({ demo, peerSets })
     : { ...(demo ? demoToolDeps() : liveToolDeps()), peerSets: peerSets ?? {} };
+  // The dashboard supplies its loaded analysis (state, current DCF
+  // inputs, retained report) so get_current_analysis can answer from
+  // what the tabs rendered instead of re-fetching it.
+  if (typeof getCurrentAnalysis === "function") toolDeps.getCurrentAnalysis = getCurrentAnalysis;
   const usage = createUsageTracker();
   const result = await runAgent({
     question,

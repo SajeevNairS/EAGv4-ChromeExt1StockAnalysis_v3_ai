@@ -431,12 +431,48 @@ test("get_dcf_sensitivity: base refusal and malformed axes are typed errors", as
   assert.match(missing.error, /shares, netDebt, growth, discountRate/);
 });
 
-test("registry: fourteen read-only tools, prompt list names each", () => {
-  assert.equal(TOOLS.length, 14);
-  assert.deepEqual(TOOLS.map((t) => t.name), ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity", "compare_companies", "compare_dcfs"]);
+test("registry: fifteen read-only tools, prompt list names each", () => {
+  assert.equal(TOOLS.length, 15);
+  assert.deepEqual(TOOLS.map((t) => t.name), ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity", "compare_companies", "compare_dcfs", "get_current_analysis"]);
   assert.equal(assertReadOnly(), true);
   const prompt = toolListForPrompt();
   for (const name of TOOLS.map((t) => t.name)) assert.match(prompt, new RegExp(name));
+});
+
+test("get_current_analysis: without a dashboard dep it reports available:false, not a failure", async () => {
+  // A hard failure would stop the run; the loop must fall back to the
+  // other tools when nothing is loaded.
+  const res = await runTool("get_current_analysis", {}, baseDeps());
+  assert.equal(res.ok, true);
+  assert.equal(res.result.available, false);
+  assert.match(res.result.reason, /No loaded analysis is available/);
+});
+
+test("get_current_analysis: a null input reports available:false", async () => {
+  const res = await runTool("get_current_analysis", {}, { ...baseDeps(), getCurrentAnalysis: async () => null });
+  assert.equal(res.ok, true);
+  assert.equal(res.result.available, false);
+  assert.match(res.result.reason, /No company is loaded/);
+});
+
+test("get_current_analysis: returns the dashboard state, DCF edits included", async () => {
+  const input = {
+    ticker: "NVDA", name: "NVIDIA Corporation", priceOnly: false, priceSource: "stooq",
+    candles: makeCandles("2024-01-01", "2024-12-31", (i) => 100 + i),
+    fundamentals: fakeFundamentals(),
+    dcfInputs: { fcfBase: 15e9, shares: 5e9, netDebt: 4e9, growthYears1to5: 0.08, growthYears6to10: 0.04, terminalGrowth: 0.03, discountRate: 0.12 },
+    dcfSource: "tab",
+    peers: null,
+    report: { verdict: "buy", confidence: 0.7, sections: { executive_summary: "Text." }, citations: [], storedAt: 1, source: "cached" },
+  };
+  const res = await runTool("get_current_analysis", {}, { ...baseDeps(), getCurrentAnalysis: async () => input });
+  assert.equal(res.ok, true);
+  assert.equal(res.result.company.ticker, "NVDA");
+  assert.equal(res.result.valuation.source, "tab");
+  assert.equal(res.result.valuation.inputs.discountRatePct, 12);
+  assert.ok(Number.isFinite(res.result.valuation.base.fairValue));
+  assert.equal(res.result.report.verdict, "buy");
+  assert.equal(res.result.peers, null);
 });
 
 test("compare_companies: fundamentals side by side, normalized and deduped", async () => {

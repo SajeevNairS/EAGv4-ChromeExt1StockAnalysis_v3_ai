@@ -38,7 +38,7 @@ import { saveAgentTrace, loadAgentTraces, deleteAgentTrace, clearAgentTraces } f
 const QUOTE_BATCH_SIZE = 3;
 
 const $ = (id) => document.getElementById(id);
-const state = { ticker: null, candles: [], priceSource: null, fundamentals: null, computed: null, health: null, momentum: null, company: {}, demo: false, peersLoadedFor: null, holdings: [], watchlist: [] };
+const state = { ticker: null, candles: [], priceSource: null, fundamentals: null, computed: null, health: null, momentum: null, company: {}, demo: false, peersLoadedFor: null, peersTable: null, holdings: [], watchlist: [] };
 let watchlistRenderToken = 0;
 let moversRenderToken = 0;
 let watchlistCollapsed = false;
@@ -235,7 +235,7 @@ function setAnalysisVisible(visible) {
 async function loadTicker(rawTicker) {
   const ticker = String(rawTicker ?? "").trim().toUpperCase();
   if (!ticker) { showBanner("Enter a ticker first — for example AAPL.", ""); return; }
-  state.ticker = ticker; state.peersLoadedFor = null;
+  state.ticker = ticker; state.peersLoadedFor = null; state.peersTable = null;
   // Switching stocks is the only thing that resets the Report tab: stop
   // any generation for the old ticker and forget its rendered view.
   reportAbort?.abort();
@@ -993,6 +993,7 @@ async function renderPeers() {
     if (!tickers.length) {
       panel.innerHTML = `<div class="card panel-card"><h3>Peers</h3><p class="muted">No curated peer set exists for <b>${escapeHtml(state.ticker)}</b> yet. Peer sets are chosen by hand (see <code>data/peers.json</code>), not discovered by industry classification.</p></div>`;
       state.peersLoadedFor = state.ticker;
+      state.peersTable = null;
       return;
     }
     const results = await Promise.allSettled(tickers.map((t) => fetchCompanyRow(t)));
@@ -1004,6 +1005,13 @@ async function renderPeers() {
     const body = comparison.rows.map((r) => `<tr class="${r.isTarget ? "target-row" : ""}"><td>${r.isTarget ? `<span class="target-dot"></span>` : ""}<b>${escapeHtml(r.ticker)}</b><br><span class="muted">${escapeHtml(r.name ?? "")}</span></td>
       <td>${fmtCell(r.revenueGrowth, formatPct)}</td><td>${fmtCell(r.netMargin, formatPct)}</td><td>${fmtCell(r.operatingMargin, formatPct)}</td><td>${fmtCell(r.pe, (x) => `${formatNumber(x, 1)}×`)}</td></tr>`).join("");
     const medianOf = (key) => { const vals = comparison.rows.map((r) => r[key]).filter(Number.isFinite).sort((a, b) => a - b); if (!vals.length) return null; const mid = Math.floor(vals.length / 2); return vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2; };
+    // Keep the computed table so the Agent tab can answer from it via
+    // get_current_analysis instead of re-fetching every peer.
+    state.peersTable = {
+      ticker: state.ticker,
+      rows: comparison.rows,
+      medians: { revenueGrowth: medianOf("revenueGrowth"), netMargin: medianOf("netMargin"), operatingMargin: medianOf("operatingMargin"), pe: medianOf("pe") },
+    };
     panel.innerHTML = `
       <div class="card panel-card"><h3>Curated peers <span>${escapeHtml(state.ticker)} vs ${tickers.length} hand-picked companies</span></h3>
         <table><thead><tr><th>Company</th><th>Revenue growth</th><th>Net margin</th><th>Operating margin</th><th>P/E</th></tr></thead><tbody>${body}</tbody></table>
@@ -1552,6 +1560,54 @@ async function renderAgentHistory() {
   host.append(clear);
 }
 
+// The loaded analysis as plain input for src/agent/analysis-snapshot.js.
+// Called lazily when the agent runs, so DCF edits and a freshly generated
+// report are seen as they stand. The Valuation tab's inputs come from the
+// DOM when the tab has been rendered (the user's edits); before that, the
+// seeded defaults are reported as "seeded" rather than pretending to be
+// edits. The retained report is looked up by the current fact-sheet
+// fingerprint, exactly as the Report tab does.
+async function buildCurrentAnalysisInput() {
+  const ticker = state.ticker;
+  if (!ticker) return null;
+  const hasValuationInputs = Boolean($("dcfFcf"));
+  const dcfInputs = hasValuationInputs ? readDcfInputs() : defaultDcfInputs();
+  let report = null;
+  try {
+    const factSheet = buildReportFactSheet();
+    if (factSheet) {
+      const found = await getReportEntry(ticker, factSheet.fingerprint);
+      if (found?.report) {
+        const sections = {};
+        for (const key of PROSE_SECTIONS) {
+          if (typeof found.report[key] === "string") sections[key] = found.report[key];
+        }
+        report = {
+          verdict: found.report.verdict ?? null,
+          confidence: found.report.confidence ?? null,
+          sections,
+          citations: found.report.citations ?? [],
+          storedAt: found.storedAt ?? null,
+          source: "cached",
+        };
+      }
+    }
+  } catch { /* report stays null; the snapshot reports what it has */ }
+  if (state.ticker !== ticker) return null; // a newer load superseded this one
+  return {
+    ticker,
+    name: state.company?.name ?? ticker,
+    priceOnly: Boolean(state.company?.priceOnly),
+    priceSource: state.priceSource,
+    candles: state.candles,
+    fundamentals: state.fundamentals,
+    dcfInputs,
+    dcfSource: hasValuationInputs ? "tab" : "seeded",
+    peers: state.peersTable?.ticker === ticker ? state.peersTable : null,
+    report,
+  };
+}
+
 async function runAgentQuestion() {
   const question = $("agentQuestion")?.value.trim();
   if (!state.ticker || agentRunning) return;
@@ -1595,6 +1651,9 @@ async function runAgentQuestion() {
     context: { ticker: state.ticker, name: state.company?.name },
     // Earlier exchanges on this ticker, summarized (src/agent/memory.js).
     history: agentHistory,
+    // The rendered analysis itself: get_current_analysis answers from
+    // this state instead of re-fetching what the tabs already computed.
+    getCurrentAnalysis: () => buildCurrentAnalysisInput(),
   });
   if (token !== agentRequestToken) return;
   const clarifyHost = $("agentClarify");

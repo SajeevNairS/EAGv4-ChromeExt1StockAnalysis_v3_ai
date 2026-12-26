@@ -128,4 +128,31 @@ test("runLive: onClarify is forwarded and the answers feed the next tool call", 
   assert.deepEqual(result.steps[0].result, { answers: { growth: 8 } });
   // The second model call saw the user's answers.
   assert.match(JSON.stringify(calls[1]), /User answers/);
+
+test("runLive: getCurrentAnalysis is threaded into the tool deps", async () => {
+  const replies = [
+    action("get_current_analysis", {}),
+    final("The current analysis carries a valuation."),
+  ];
+  const result = await runLive({
+    question: "What does the current analysis show?",
+    context: { ticker: "NVDA", name: "NVIDIA Corporation" },
+    getCurrentAnalysis: async () => ({
+      ticker: "NVDA", candles: [], fundamentals: null,
+      dcfInputs: { fcfBase: 15e9, shares: 5e9, netDebt: 4e9, growthYears1to5: 0.08, growthYears6to10: 0.04, terminalGrowth: 0.03, discountRate: 0.10 },
+      dcfSource: "tab",
+    }),
+    deps: {
+      getModelConfig: async () => ({ baseUrl: "http://localhost:8000/v1/chat/completions", model: "muse-glimmer-1.5-30b", temperature: 0 }),
+      makeTransport: () => async () => replies.shift(),
+      buildToolDeps: async () => ({ peerSets: {} }),
+    },
+  });
+  assert.equal(result.stopped, "final");
+  assert.equal(result.steps.length, 1);
+  assert.equal(result.steps[0].tool, "get_current_analysis");
+  assert.equal(result.steps[0].result.valuation.source, "tab");
+  assert.equal(result.steps[0].result.valuation.inputs.discountRatePct, 10);
+});
+
 });

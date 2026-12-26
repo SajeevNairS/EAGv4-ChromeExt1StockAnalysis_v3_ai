@@ -11,7 +11,7 @@
 // the fetchPrices fallback when Stooq is blocked); holdings/watchlist are
 // sample data injected as deps because there is no chrome.storage in Node.
 //
-//   node scripts/live-verify.mjs clarify|spy|default|named|overbought|portfolio|compare|followup
+//   node scripts/live-verify.mjs clarify|spy|default|named|overbought|portfolio|compare|followup|loaded
 //   node scripts/live-verify.mjs all
 //   node scripts/live-verify.mjs clarify --out docs/agent-trace-live.md
 //
@@ -38,6 +38,62 @@ const SAMPLE_HOLDINGS = [
   { ticker: "AAPL", shares: 10, costBasis: 150 },
   { ticker: "NVDA", shares: 5, costBasis: 400 },
 ];
+
+// Stand-in for the dashboard's loaded analysis (src/ui/dashboard.js
+// buildCurrentAnalysisInput): a Valuation tab the user has edited to a 12%
+// discount rate and a retained report, so the agent must answer from
+// get_current_analysis instead of asking for assumptions or re-fetching.
+const LOADED_ANALYSIS = {
+  ticker: "NVDA",
+  name: "NVIDIA Corporation",
+  priceOnly: false,
+  priceSource: "stooq",
+  candles: (() => {
+    const out = [];
+    const d = new Date("2024-06-01T00:00:00Z");
+    for (let i = 0; i < 300; i += 1) {
+      out.push({ date: d.toISOString().slice(0, 10), close: 100 + i * 0.27 });
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return out;
+  })(),
+  fundamentals: {
+    ok: true,
+    latestFy: 2024,
+    metrics: {
+      revenue: { available: true, series: [{ fy: 2023, val: 95 }, { fy: 2024, val: 100 }] },
+      net_income: { available: true, series: [{ fy: 2023, val: 9 }, { fy: 2024, val: 10 }] },
+      operating_income: { available: true, series: [{ fy: 2023, val: 12 }, { fy: 2024, val: 15 }] },
+      eps_diluted: { available: true, series: [{ fy: 2023, val: 1.8 }, { fy: 2024, val: 2 }] },
+      operating_cash_flow: { available: true, series: [{ fy: 2024, val: 20 }] },
+      capex: { available: true, series: [{ fy: 2024, val: 5 }] },
+      cash: { available: true, series: [{ fy: 2024, val: 8 }] },
+      debt: { available: true, series: [{ fy: 2024, val: 12 }] },
+      equity: { available: true, series: [{ fy: 2024, val: 50 }] },
+      shares: { available: true, series: [{ fy: 2024, val: 5 }] },
+    },
+  },
+  dcfInputs: { fcfBase: 75e9, shares: 24.7e9, netDebt: 1e9, growthYears1to5: 0.08, growthYears6to10: 0.04, terminalGrowth: 0.03, discountRate: 0.12 },
+  dcfSource: "tab",
+  peers: null,
+  report: {
+    verdict: "buy",
+    confidence: 0.72,
+    sections: {
+      executive_summary: "NVIDIA Corporation grew revenue by 5.3% year over year in fiscal year 2024.",
+      investment_thesis: "The thesis rests on 8% assumed growth and a 12% discount rate in the current DCF.",
+      financial_performance: "Net income rose to 10 billion in fiscal year 2024.",
+      balance_sheet_cash_flow: "Operating cash flow was 20 billion against 5 billion of capex.",
+      valuation: "The base-case fair value sits above the price of 180.7, giving a positive margin of safety.",
+      ownership_and_returns: "The stock returned 18.7% over the last year.",
+      technical_position: "Price sits above the 50-day average.",
+      risks: "A higher discount rate would cut the fair value sharply.",
+    },
+    citations: [{ metric: "metrics.revenue_growth_yoy", value: 5.3 }],
+    storedAt: 1700000000000,
+    source: "cached",
+  },
+};
 
 function liveDeps() {
   return {
@@ -185,11 +241,28 @@ const SCENARIOS = {
       return failures;
     },
   },
+  loaded: {
+    // The dashboard already rendered this analysis (edited DCF inputs and
+    // a retained report): the agent must read it via get_current_analysis
+    // instead of clarifying for assumptions or re-fetching the sources.
+    question: "What does the current analysis show for the DCF and what did the report conclude?",
+    context: { ticker: "NVDA", name: "NVIDIA Corporation" },
+    getCurrentAnalysis: async () => LOADED_ANALYSIS,
+    check(result) {
+      const failures = [];
+      if (!hasTool(result, "get_current_analysis")) failures.push("no get_current_analysis step — the agent re-fetched or guessed instead of reading the loaded analysis");
+      if (hasTool(result, "clarify")) failures.push("clarify step — the current DCF already carries growth and discount-rate inputs");
+      if (result.stopped !== "final" || !result.final) failures.push(`run did not finish (stopped=${result.stopped})`);
+      else if (!/fair value/i.test(result.final)) failures.push("final answer never mentioned the DCF fair value");
+      else if (!/\bbuy\b/i.test(result.final)) failures.push("final answer never mentioned the report verdict (buy)");
+      return failures;
+    },
+  },
 };
 
 // One runLive turn (optionally with prior exchanges in memory), logging its
 // steps and returning the result. The caller decides what to do with it.
-async function runTurn({ question, context, history }, label) {
+async function runTurn({ question, context, history, getCurrentAnalysis }, label) {
   console.log(`\n=== ${label}: "${question}"${context ? ` (loaded: ${context.ticker})` : ""}${history?.length ? ` (history: ${history.length} exchange(s))` : ""} ===`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -201,6 +274,7 @@ async function runTurn({ question, context, history }, label) {
       question,
       context,
       history,
+      getCurrentAnalysis,
       peerSets,
       signal: controller.signal,
       onClarify: autoClarify,
@@ -242,7 +316,7 @@ async function runScenario(name, outPath) {
     console.log(failures.length ? `  FAIL: ${failures.join(" | ")}` : "  PASS");
     return failures.length === 0;
   }
-  const { result, trace } = await runTurn({ question: scenario.question, context: scenario.context }, name);
+  const { result, trace } = await runTurn({ question: scenario.question, context: scenario.context, getCurrentAnalysis: scenario.getCurrentAnalysis }, name);
   if (outPath) {
     writeFileSync(outPath, `> **Live run** — model \`${MODEL}\`, endpoint \`${BASE_URL}\`, ${new Date().toISOString().slice(0, 10)}. Captured by scripts/live-verify.mjs (clarify answers supplied by the script's autoClarify stand-in for the dashboard form).\n\n${trace.toMarkdown()}`, "utf8");
     console.log(`  trace written to ${outPath}`);
