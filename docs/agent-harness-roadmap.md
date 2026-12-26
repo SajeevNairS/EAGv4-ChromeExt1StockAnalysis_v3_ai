@@ -1,0 +1,198 @@
+# Agent harness — enhancement roadmap (evaluation)
+
+Status: **proposed, not implemented.** This document records an evaluation of
+additional agentic-harness features for Equity Lens, grounded in the current
+code: the harness in `src/agent/`, the five read-only tools, the tier-one
+calculators in `src/lib/`, and the dashboard features (portfolio, watchlist,
+movers, filing alerts, price-only ETFs) that the agent currently cannot see.
+No code changes are made by this document.
+
+## The key observation
+
+The harness is generic and already well-built (loop, reply schema, trace,
+answer check, injected deps). The main limitation is not the harness itself —
+it is **coverage**: the agent can only see five tools, all company-centric,
+while the product already computes a lot more deterministically. Most of the
+highest-value additions are *exposing existing, tested `src/lib` calculators
+as tools* — no new math, no new data sources, no new network code. That
+preserves the product's core guarantee (the model narrates, code computes).
+
+## Tier 1 — highest value, lowest risk
+
+### 1. Give the agent eyes on the user's own data: portfolio & watchlist tools
+
+Today the agent's only context is the loaded ticker. It cannot answer
+*"How is my portfolio doing?"*, *"Which of my holdings looks weakest?"* or
+*"Is NVDA in my watchlist?"* — arguably the questions a personal-finance
+user asks most.
+
+- Add read-only tools wrapping `src/lib/portfolio.js` (`portfolioTotals`) and
+  `src/lib/watchlist.js` (`watchlistQuote`), bound in `src/agent/run-live.js`
+  to `src/sources/portfolio-store.js` / `src/sources/watchlist-store.js`
+  exactly as the SEC/Stooq deps are bound today.
+- This is a **differentiator vs. any generic local chat**: the answers are
+  grounded in *this user's* holdings, and every number still comes from
+  deterministic code.
+- Risk: low. The stores are local-only, which also reinforces the privacy
+  story ("holdings never leave this device").
+
+### 2. Expose the remaining dashboard calculators as tools
+
+The dashboard shows analysis the agent cannot access:
+
+| Missing tool | Wraps | Unlocks questions like |
+|---|---|---|
+| `get_technicals` | `src/lib/technicals.js` | "Is NVDA overbought / breaking down?" |
+| `get_seasonality` | `src/lib/seasonality.js` | "Does this stock seasonally dip in January?" |
+| `get_recent_filings` | `src/sources/alerts.js` + SEC submissions | "Any new 8-K for my holdings?" (today popup-only) |
+| `get_market_movers` | `src/sources/movers-source.js` | "What's moving today?" (today right-rail only) |
+| `get_dcf_sensitivity` | `src/lib/dcf.js` (`scenarioInputs`, `marginOfSafety`) | "What if growth drops to 5% and the discount rate rises?" in one call instead of repeated `run_dcf` calls |
+
+The filings and movers tools also make the agent the **unifying surface**
+for features currently scattered across the popup and right rail.
+
+### 3. Fix the `run_dcf` input problem: a "clarify" action
+
+`run_dcf` requires `fcfBase`, `shares`, `netDebt`, `growth`, and
+`discountRate`. The model either invents them (bad) or fails (frustrating).
+The harness should let the agent **ask the user** instead: a new `clarify`
+action that pauses the loop, surfaces a small form in the Agent tab
+("What growth rate should I assume?"), and resumes with the supplied values.
+
+- This is the single biggest UX flaw in the current harness: it has no way
+  to admit it lacks an assumption.
+- It also makes DCF answers honest — assumptions become explicit and visible
+  in the trace, instead of hidden model guesses.
+
+### 4. Close the answer-check loop: repair, not just warn
+
+Today `src/agent/answer-check.js` only *warns* when a final answer contains
+untraced numbers. The report path already proves the better pattern
+(validate → one retry with the errors). Apply the same here: if the check
+fails, feed the untraced numbers back to the model once and let it restate
+the answer from the tool results it actually has. Keep the warning only if
+the repair also fails. This converts a trust problem into a self-correction
+mechanism.
+
+### 5. Price-only tickers: the agent can't answer about SPY or ETFs
+
+`resolve_ticker` is SEC-company-list only. The product supports price-only
+symbols (ETFs like SPY/SPYM) in the dashboard, but the agent will fail on
+exactly those — including the default benchmark. Add a price-source fallback
+path (resolve via Stooq, mark the result as price-only, and gate
+`get_fundamentals`/`run_dcf` off for it while keeping price/returns/
+technicals tools available). This is a correctness gap, not just a feature.
+
+## Tier 2 — harness capabilities worth building next
+
+### 6. Multi-turn conversation memory
+
+Currently each question is a fresh, stateless run (and `loadTicker` wipes
+state). Follow-ups like *"and how does it compare to AMD?"* or *"what about a
+lower discount rate?"* force the user to restate everything. A bounded
+history (last N exchanges, with tool results summarized rather than
+re-sent verbatim) would make the Agent tab feel like a conversation.
+Constraint to respect: the 32K token budget — history must be summarized,
+and `loadTicker` should still reset it (stale company context is worse than
+no context).
+
+### 7. Batch / compound tools before parallel calls
+
+The one-action-per-step rule plus the 8-step cap means a two-company
+comparison burns ~6 steps before it can answer. Two options, in order of
+preference:
+
+1. **Compound tools** (cheaper, safer): `compare_companies`
+   (fundamentals side-by-side), `compare_dcfs`. One call, one deterministic
+   result.
+2. **Parallel actions**: allow an array of actions per step and execute
+   independent calls concurrently (the codebase already has a
+   bounded-concurrency pool in `src/lib/batch.js` for exactly this
+   pattern). More harness complexity — do this only if compound tools prove
+   insufficient.
+
+### 8. Enforce "don't repeat a call" in the loop, not just in the prompt
+
+The system prompt already says don't repeat a call with the same arguments,
+but nothing enforces it. A per-run result cache keyed by
+`tool + JSON.stringify(args)` in `src/agent/loop.js` would stop wasted model
+calls on a 30B local model where every step costs seconds. Cheap, zero UI
+impact.
+
+### 9. Suggested follow-up questions
+
+After each final answer, show 2–3 clickable follow-up chips derived from
+the tools actually used (e.g. after a DCF run: *"Sensitivity to a 1pp
+higher discount rate?"*, *"How do peers compare?"*). Template-based from
+the step trace — no extra model call needed, and it teaches users what the
+agent can do. Highest value-per-effort UI addition.
+
+### 10. Persist traces and show token usage
+
+- **Trace history:** save completed traces to `chrome.storage.local`
+  (mirroring `src/sources/report-cache.js`), so users can revisit *why* an
+  answer was given days later. Currently the trace is download-only.
+- **Usage display:** `src/llm/client.js` already captures
+  `prompt_tokens`/`completion_tokens` via `stream_options`. Surfacing them
+  per run (and warning as the 32K budget is approached) would make the
+  agent's cost visible and debuggable — especially useful when evaluating
+  a local 30B model.
+
+
+## Tier 3 — evaluate carefully before committing
+
+### 11. Structured answers with citations
+
+Free-prose `final` answers are hard to render and hard to audit. A
+structured final (verdict + per-claim citations to tool steps, reusing the
+report's citation validation) would let the UI show a verdict badge and
+per-number drill-downs. Worth doing only after Tier 1/2 stabilise — it
+changes the reply schema, the prompt, and the answer check all at once.
+
+### 12. Proactive briefs from filing alerts
+
+When a holding files a 10-Q/8-K, the agent could draft a "what changed?"
+brief instead of the popup's bare notification. Attractive, but MV3
+background execution is constrained (service workers sleep; no always-on
+scheduler), so this should start as a **manual "Brief me on new filings"
+button** in the Agent tab, not a push feature.
+
+### 13. Agent-driven writes — recommend *not* doing, or doing with hard confirmation
+
+"Add NVDA to my watchlist" / "Buy 10 shares" (portfolio add) are tempting,
+but the current read-only design is a deliberate safety boundary: the model
+must never mutate user data unsupervised, especially since article text (a
+prompt-injection vector) flows into the same UI. If ever added, it needs a
+separate **propose → user confirms in the UI → execute** protocol, with no
+auto-execution path. For this course/product, keeping the harness
+read-only is the defensible choice.
+
+## What *not* to do
+
+- **No new arithmetic in the agent.** Every new capability should be a thin
+  wrapper over an existing `src/lib` calculator. The moment the model (or
+  agent code) computes, the grounding guarantee that distinguishes this
+  product from a generic chatbot is gone.
+- **No web search or external data sources.** Tools stay injected-dep,
+  read-only, local-only. That is the product's privacy differentiator.
+- **Don't grow the tool list without grouping.** Each added tool lengthens
+  the system prompt and raises invalid-JSON risk on a 30B model. If the
+  list passes ~10 tools, group by domain (fundamentals / prices /
+  valuation / portfolio) and describe each tightly.
+
+## Recommended order
+
+1. **Portfolio + watchlist tools** and **technicals/seasonality/filings/
+   movers tools** — pure coverage, existing code.
+2. **`clarify` action** for `run_dcf` assumptions, and **answer-check
+   repair retry** — fix the two trust/UX flaws.
+3. **Price-only resolution** — correctness gap for benchmarks/ETFs.
+4. **Follow-up chips**, **loop-level result cache**, **trace persistence**
+   — cheap polish.
+5. **Conversation memory**, then **compound/parallel tools** — only if
+   step usage and user testing show the 8-step cap biting.
+
+In short: the harness's next leap isn't a smarter loop — it's **more of
+the product's own deterministic intelligence made available as tools**,
+plus the ability to ask the user a question when it lacks an assumption.
+
