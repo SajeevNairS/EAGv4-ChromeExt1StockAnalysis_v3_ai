@@ -208,6 +208,12 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--muted)
 .agent-follow-ups{margin-top:1rem}
 .agent-follow-ups-label{margin:0 0 .5rem;font-size:.85rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .agent-chip{margin:0 .5rem .5rem 0;text-align:left}
+#agentHistory{margin-top:1rem}
+.agent-history-title{margin:1.25rem 0 .5rem;font-size:.82rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.agent-history-entry{border:1px solid rgba(100,116,139,.3);border-radius:.6rem;padding:.8rem 1rem;margin-bottom:.75rem}
+.agent-history-question{margin:0 0 .3rem;font-weight:600}
+.agent-history-meta{margin:0 0 .6rem;color:var(--muted);font-size:.85rem}
+.agent-history-markdown{margin:.6rem 0 0;padding:.7rem;border-radius:.5rem;background:rgba(15,23,42,.05);white-space:pre-wrap;word-break:break-word;font-size:.82rem;overflow:auto}
 .agent-warning{margin-top:.75rem;padding:.7rem .9rem;border:1px solid rgba(217,119,6,.4);border-radius:.6rem;background:rgba(217,119,6,.08);color:#92400e}
 .agent-clarify{margin-top:1rem;padding:1rem;border:1px solid rgba(37,99,235,.4);border-radius:.6rem;background:rgba(37,99,235,.06)}
 .agent-clarify h4{margin:0 0 .4rem;font-size:.95rem}

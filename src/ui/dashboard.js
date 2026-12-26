@@ -28,6 +28,7 @@ import { getReportEntry, setReport } from "../sources/report-cache.js";
 import { runLive } from "../agent/run-live.js";
 import { createTrace } from "../agent/trace.js";
 import { suggestFollowUps } from "../agent/follow-ups.js";
+import { saveAgentTrace, loadAgentTraces, deleteAgentTrace, clearAgentTraces } from "../sources/agent-trace-store.js";
 
 // Price quotes load in batches of this many concurrent calls, matched to
 // the shared price gate in price-source.js (max 3 network loads at once,
@@ -1440,14 +1441,95 @@ function renderFollowUpChips(question, result) {
   $("agentOutput")?.append(wrap);
 }
 
-function downloadAgentTrace(trace) {
-  const blob = new Blob([trace.toMarkdown()], { type: "text/markdown" });
+function downloadText(text, filename) {
+  const blob = new Blob([text], { type: "text/markdown" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "equity-lens-agent-trace.md";
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+function downloadAgentTrace(trace) {
+  downloadText(trace.toMarkdown(), "equity-lens-agent-trace.md");
+}
+
+// Persist a settled run (final or stopped, but with at least one step) so
+// the Agent tab can show it again after a reload, then refresh history.
+// Fire-and-forget: storage failure must never disturb the answer display.
+function persistAgentRun(question, result, trace) {
+  if (!result.steps?.length) return;
+  if (result.final) trace.finalize(result.final);
+  saveAgentTrace({
+    question,
+    ticker: state.ticker,
+    stopped: result.stopped,
+    final: result.final ?? null,
+    steps: result.steps,
+    usage: result.usage ?? null,
+    markdown: trace.toMarkdown(),
+  }).then(renderAgentHistory).catch(() => {});
+}
+
+// Recent traces, newest first: question, when, and why the run stopped.
+// View expands the stored Markdown in place; Download uses the same text.
+// All user content goes through textContent — never innerHTML.
+async function renderAgentHistory() {
+  const host = $("agentHistory");
+  if (!host) return;
+  const traces = await loadAgentTraces();
+  host.innerHTML = "";
+  if (traces.length === 0) {
+    host.innerHTML = `<p class="muted agent-history-empty">No saved traces yet — finished agent runs appear here.</p>`;
+    return;
+  }
+  const heading = document.createElement("h4");
+  heading.className = "agent-history-title";
+  heading.textContent = "Recent traces";
+  host.append(heading);
+  for (const entry of traces) {
+    const row = document.createElement("article");
+    row.className = "agent-history-entry";
+    const q = document.createElement("p");
+    q.className = "agent-history-question";
+    q.textContent = entry.question;
+    const meta = document.createElement("p");
+    meta.className = "agent-history-meta";
+    meta.textContent = `${new Date(entry.createdAt).toLocaleString()}${entry.ticker ? ` · ${entry.ticker}` : ""} · ${entry.stopped ?? "unknown"}`;
+    const actions = document.createElement("div");
+    actions.className = "row-gap";
+    const viewBtn = document.createElement("button");
+    viewBtn.className = "btn";
+    viewBtn.type = "button";
+    viewBtn.textContent = "View";
+    const dlBtn = document.createElement("button");
+    dlBtn.className = "btn";
+    dlBtn.type = "button";
+    dlBtn.textContent = "Download";
+    dlBtn.addEventListener("click", () => downloadText(entry.markdown || "", `equity-lens-agent-trace-${entry.id}.md`));
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn";
+    delBtn.type = "button";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", () => deleteAgentTrace(entry.id).then(renderAgentHistory).catch(() => {}));
+    const pre = document.createElement("pre");
+    pre.className = "agent-history-markdown hidden";
+    pre.textContent = entry.markdown || "(no trace text saved)";
+    viewBtn.addEventListener("click", () => {
+      pre.classList.toggle("hidden");
+      viewBtn.textContent = pre.classList.contains("hidden") ? "View" : "Hide";
+    });
+    actions.append(viewBtn, dlBtn, delBtn);
+    row.append(q, meta, actions, pre);
+    host.append(row);
+  }
+  const clear = document.createElement("button");
+  clear.className = "btn";
+  clear.type = "button";
+  clear.textContent = "Clear all traces";
+  clear.addEventListener("click", () => clearAgentTraces().then(renderAgentHistory).catch(() => {}));
+  host.append(clear);
 }
 
 async function runAgentQuestion() {
@@ -1501,8 +1583,8 @@ async function runAgentQuestion() {
     output.innerHTML = `<p class="muted">Stopped.</p>`;
     return;
   }
+  persistAgentRun(question, result, trace);
   if (result.final) {
-    trace.finalize(result.final);
     output.innerHTML = `<h3>Answer</h3>
       <p class="agent-answer">${escapeHtml(result.final)}</p>
       ${result.answerWarning ? `<p class="agent-warning">${escapeHtml(result.answerWarning)}</p>` : ""}
@@ -1530,7 +1612,7 @@ function setTab(name) {
   }
   if (name === "report" && state.ticker) renderReport();
   if (name === "peers" && state.ticker) renderPeers();
-  if (name === "agent") renderAgent();
+  if (name === "agent") { renderAgent(); renderAgentHistory(); }
   if (name === "valuation" && state.ticker && !$("dcfOutput")) prefillValuation();
 }
 async function init() {
@@ -1558,6 +1640,7 @@ async function init() {
     runAgentQuestion();
   });
   $("agentStop").addEventListener("click", () => agentAbort?.abort());
+  renderAgentHistory();
   $("settingsBtn").addEventListener("click", () => {
     if (typeof chrome !== "undefined" && chrome?.runtime?.openOptionsPage) chrome.runtime.openOptionsPage();
     else window.open("options.html", "_blank");
