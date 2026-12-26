@@ -9,7 +9,9 @@
 // are reported back to the model so it can recover. A `clarify` reply pauses
 // the loop for the user (injected `onClarify`, capped at `maxClarify` times,
 // and never consumes a tool step); a final answer that fails `checkAnswer`
-// is restated once with the untraced figures fed back. `llm`, `tools` and
+// is restated once with the untraced figures fed back. Identical tool calls
+// within a run reuse the first successful result (a per-run result cache),
+// so a repeated call never re-hits the data sources. `llm`, `tools` and
 // `onClarify` are injected, so the whole loop is testable with fakes. Pure
 // apart from those injections — no chrome, window, fetch or document.
 import { buildAgentMessages } from "./prompt.js";
@@ -18,6 +20,18 @@ import { TOOLS } from "./tools.js";
 
 const DEFAULT_ANSWER_WARNING = "This answer contains figures we could not trace to a tool result. Treat them with caution.";
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// Stable serialization for the result-cache key: object keys sorted
+// recursively, so { a: 1, b: 2 } and { b: 2, a: 1 } share one entry while
+// arrays keep their order. Non-JSON values fall back to the "null" key.
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
 
 export async function runAgent({ question, llm, tools, maxSteps = 8, onStep, checkAnswer, toolNames, signal, context, onClarify, maxClarify = 2 } = {}) {
   const steps = [];
@@ -71,6 +85,10 @@ export async function runAgent({ question, llm, tools, maxSteps = 8, onStep, che
     return { final: repaired.value.final, answerWarning: null };
   };
 
+  // Per-run result cache: tool + stable args → first successful result.
+  // Failures are never cached (a later retry may succeed), and the cache
+  // dies with the run — prices and filings change between questions.
+  const resultCache = new Map();
   let toolSteps = 0;
   while (toolSteps < maxSteps) {
     if (signal?.aborted) {
@@ -142,11 +160,22 @@ export async function runAgent({ question, llm, tools, maxSteps = 8, onStep, che
     }
     toolSteps += 1;
     const { tool, args } = value.action;
+    // A repeat of an earlier successful call reuses its result instead of
+    // re-executing the tool (and re-hitting SEC/prices). The step is still
+    // recorded and fed back, so the trace and answer check see it as usual.
+    const cacheKey = `${tool}\n${stableStringify(args ?? {})}`;
     let outcome;
-    try {
-      outcome = await tools(tool, args);
-    } catch (err) {
-      outcome = { ok: false, error: err?.message ?? String(err) };
+    let cached = false;
+    if (resultCache.has(cacheKey)) {
+      outcome = { ok: true, result: resultCache.get(cacheKey) };
+      cached = true;
+    } else {
+      try {
+        outcome = await tools(tool, args);
+      } catch (err) {
+        outcome = { ok: false, error: err?.message ?? String(err) };
+      }
+      if (Boolean(outcome?.ok)) resultCache.set(cacheKey, outcome.result ?? null);
     }
     const succeeded = Boolean(outcome?.ok);
     const step = {
@@ -156,6 +185,7 @@ export async function runAgent({ question, llm, tools, maxSteps = 8, onStep, che
       args: args ?? {},
       result: succeeded ? (outcome.result ?? null) : null,
       error: succeeded ? null : (outcome?.error ?? "Tool call failed."),
+      cached,
     };
     steps.push(step);
     onStep?.(step);

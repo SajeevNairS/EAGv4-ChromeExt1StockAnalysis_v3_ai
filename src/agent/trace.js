@@ -18,6 +18,7 @@ export function createTrace(question) {
         args: step?.args ?? null,
         result: step?.result ?? null,
         error: typeof step?.error === "string" ? step.error : null,
+        cached: Boolean(step?.cached),
         at: new Date().toISOString(),
       });
     },
@@ -30,7 +31,7 @@ export function createTrace(question) {
         lines.push("(No steps yet.)", "");
       }
       for (const step of steps) {
-        lines.push(`## Step ${step.index} — ${step.tool ?? "unknown tool"}`, "");
+        lines.push(`## Step ${step.index} — ${step.tool ?? "unknown tool"}${step.cached ? " (cached)" : ""}`, "");
         if (step.thought) lines.push(`*${step.thought}*`, "");
         lines.push("Args:", "", jsonBlock(step.args), "");
         if (step.error) {

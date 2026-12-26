@@ -266,3 +266,96 @@ test("loop: an empty question is rejected without calling the model", async () =
   assert.equal(result.stopped, "invalid_question");
   assert.equal(llm.calls.length, 0);
 });
+
+test("loop: a repeated successful call is served from the per-run cache", async () => {
+  let calls = 0;
+  const llm = scriptedLlm([
+    action("resolve_ticker", { ticker: "NVDA" }),
+    action("resolve_ticker", { ticker: "NVDA" }),
+    final("NVDA is NVIDIA Corporation."),
+  ]);
+  const result = await runAgent({
+    question: "Resolve NVDA twice",
+    llm,
+    tools: fakeTools({ resolve_ticker: async () => { calls += 1; return { ok: true, result: { cik: "0001045815" } }; } }),
+  });
+  assert.equal(result.stopped, "final");
+  assert.equal(calls, 1, "the second identical call must not re-execute the tool");
+  assert.equal(result.steps.length, 2);
+  assert.equal(result.steps[0].cached, false);
+  assert.equal(result.steps[1].cached, true);
+  assert.deepEqual(result.steps[1].result, { cik: "0001045815" });
+  // The cached result is still fed back to the model.
+  assert.match(JSON.stringify(llm.calls[2]), /0001045815/);
+});
+
+test("loop: differing arguments bypass the cache", async () => {
+  let calls = 0;
+  const llm = scriptedLlm([
+    action("get_price_history", { ticker: "NVDA", days: 365 }),
+    action("get_price_history", { ticker: "NVDA", days: 730 }),
+    final("NVDA's price history is available."),
+  ]);
+  const result = await runAgent({
+    question: "NVDA history at two windows",
+    llm,
+    tools: fakeTools({ get_price_history: async (args) => { calls += 1; return { ok: true, result: { days: args.days } }; } }),
+  });
+  assert.equal(result.stopped, "final");
+  assert.equal(calls, 2);
+  assert.equal(result.steps[1].cached, false);
+  assert.equal(result.steps[1].result.days, 730);
+});
+
+test("loop: argument key order does not defeat the cache", async () => {
+  let calls = 0;
+  const llm = scriptedLlm([
+    action("get_price_history", { ticker: "NVDA", days: 365 }),
+    action("get_price_history", { days: 365, ticker: "NVDA" }),
+    final("NVDA's price history is available."),
+  ]);
+  const result = await runAgent({
+    question: "NVDA history, same call reordered",
+    llm,
+    tools: fakeTools({ get_price_history: async () => { calls += 1; return { ok: true, result: { days: 365 } }; } }),
+  });
+  assert.equal(result.stopped, "final");
+  assert.equal(calls, 1);
+  assert.equal(result.steps[1].cached, true);
+});
+
+test("loop: failed calls are not cached, so a retry re-executes the tool", async () => {
+  let calls = 0;
+  const llm = scriptedLlm([
+    action("resolve_ticker", { ticker: "NVDA" }),
+    action("get_fundamentals", { cik: "0001045815" }),
+    action("get_fundamentals", { cik: "0001045815" }),
+    final("NVDA's fundamentals are available now."),
+  ]);
+  const result = await runAgent({
+    question: "NVDA fundamentals, retry after a failure",
+    llm,
+    tools: fakeTools({
+      resolve_ticker: async () => ({ ok: true, result: { cik: "0001045815" } }),
+      get_fundamentals: async () => { calls += 1; return calls === 1 ? { ok: false, error: "SEC timed out" } : { ok: true, result: { health: { score: 4 } } }; },
+    }),
+  });
+  assert.equal(result.stopped, "final");
+  assert.equal(calls, 2, "the failure must not be cached");
+  assert.equal(result.steps[1].cached, false);
+  assert.equal(result.steps[2].cached, false);
+  assert.equal(result.steps[2].result.health.score, 4);
+});
+
+test("loop: the result cache is per-run, not shared across runs", async () => {
+  let calls = 0;
+  const tools = fakeTools({ resolve_ticker: async () => { calls += 1; return { ok: true, result: { cik: "0001045815" } }; } });
+  const run = () => runAgent({
+    question: "Resolve NVDA",
+    llm: scriptedLlm([action("resolve_ticker", { ticker: "NVDA" }), final("NVDA is NVIDIA Corporation.")]),
+    tools,
+  });
+  assert.equal((await run()).stopped, "final");
+  assert.equal((await run()).stopped, "final");
+  assert.equal(calls, 2);
+});

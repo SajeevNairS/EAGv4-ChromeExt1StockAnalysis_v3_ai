@@ -1319,7 +1319,7 @@ function appendAgentStep(step) {
   if (!container) return;
   const el = document.createElement("article");
   el.className = "agent-step";
-  el.innerHTML = `<h4>Step ${step.index}: ${escapeHtml(step.tool)}</h4>
+  el.innerHTML = `<h4>Step ${step.index}: ${escapeHtml(step.tool)}${step.cached ? " <span class=\"agent-cached\">(cached)</span>" : ""}</h4>
     ${step.thought ? `<p class="thought">${escapeHtml(step.thought)}</p>` : ""}
     <pre>${escapeHtml(JSON.stringify(step.args ?? {}, null, 2))}</pre>
     ${step.error ? `<div class="error"><pre>${escapeHtml(step.error)}</pre></div>` : `<pre>${escapeHtml(JSON.stringify(step.result ?? null, null, 2))}</pre>`}`;
