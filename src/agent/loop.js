@@ -13,13 +13,13 @@ import { buildAgentMessages } from "./prompt.js";
 import { parseAgentReply } from "./reply-schema.js";
 import { TOOLS } from "./tools.js";
 
-export async function runAgent({ question, llm, tools, maxSteps = 8, onStep, checkAnswer, toolNames, signal } = {}) {
+export async function runAgent({ question, llm, tools, maxSteps = 8, onStep, checkAnswer, toolNames, signal, context } = {}) {
   const steps = [];
   if (typeof question !== "string" || question.trim() === "") {
     return { final: null, steps, stopped: "invalid_question", error: "Question is required: ask the agent something about a company.", answerWarning: null, retries: 0 };
   }
   const names = Array.isArray(toolNames) && toolNames.length > 0 ? toolNames : TOOLS.map((t) => t.name);
-  const messages = buildAgentMessages(question);
+  const messages = buildAgentMessages(question, context);
   let retries = 0;
 
   const callModel = async (msgs) => {

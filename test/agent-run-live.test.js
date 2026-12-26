@@ -35,6 +35,22 @@ test("runLive: with a model it delegates to the loop with real-shaped results", 
   assert.equal(result.steps[0].result.cik, "0001045815");
 });
 
+test("runLive: the loaded analysis is forwarded as context", async () => {
+  const seen = [];
+  const result = await runLive({
+    question: "How is it doing?",
+    context: { ticker: "NVDA", name: "NVIDIA Corporation" },
+    deps: {
+      getModelConfig: async () => ({ baseUrl: "http://localhost:8000/v1/chat/completions", model: "muse-glimmer-1.5-30b", temperature: 0 }),
+      makeTransport: () => async (messages) => { seen.push(messages); return final("NVDA is NVIDIA Corporation."); },
+      buildToolDeps: async () => ({ peerSets: {} }),
+    },
+  });
+  assert.equal(result.stopped, "final");
+  assert.match(seen[0][0].content, /Current analysis loaded in the dashboard: NVDA \(NVIDIA Corporation\)/);
+  assert.equal(seen[0][1].content, "How is it doing?");
+});
+
 test("runLive: a check warning is surfaced beside the answer", async () => {
   const replies = [final("NVDA revenue grew 42% last year.")];
   const result = await runLive({

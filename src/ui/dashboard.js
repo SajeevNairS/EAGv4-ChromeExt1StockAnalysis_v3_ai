@@ -1374,6 +1374,8 @@ async function runAgentQuestion() {
     signal: agentAbort.signal,
     peerSets,
     demo: state.demo,
+    // Questions that name no company default to the analysis loaded here.
+    context: { ticker: state.ticker, name: state.company?.name },
   });
   if (token !== agentRequestToken) return;
   agentRunning = false;

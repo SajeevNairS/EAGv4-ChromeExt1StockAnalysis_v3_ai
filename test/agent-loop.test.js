@@ -144,6 +144,19 @@ test("loop: a failing checkAnswer keeps the answer but sets answerWarning", asyn
   assert.match(result.answerWarning, /42/);
 });
 
+test("loop: context reaches the first model call as the default company", async () => {
+  const llm = scriptedLlm([final("Resolved NVDA.")]);
+  const result = await runAgent({
+    question: "How is it doing?",
+    llm,
+    tools: fakeTools({}),
+    context: { ticker: "NVDA", name: "NVIDIA Corporation" },
+  });
+  assert.equal(result.stopped, "final");
+  assert.match(llm.calls[0][0].content, /Current analysis loaded in the dashboard: NVDA \(NVIDIA Corporation\)/);
+  assert.equal(llm.calls[0][1].content, "How is it doing?");
+});
+
 test("loop: an empty question is rejected without calling the model", async () => {
   const llm = scriptedLlm([]);
   const result = await runAgent({ question: "   ", llm, tools: fakeTools({}) });

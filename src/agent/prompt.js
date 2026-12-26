@@ -27,9 +27,22 @@ export function getAgentSystemPrompt() {
   ].join("\n");
 }
 
-export function buildAgentMessages(question) {
+// When the dashboard has a company loaded, tell the model about it so a
+// question that names no company defaults to the loaded analysis instead of
+// guessing or asking. A company the question does name always wins.
+export function analysisContextLine(context) {
+  const ticker = String(context?.ticker ?? "").trim().toUpperCase();
+  if (!ticker) return null;
+  const name = String(context?.name ?? "").trim();
+  const label = name && name.toUpperCase() !== ticker ? `${ticker} (${name})` : ticker;
+  return `Current analysis loaded in the dashboard: ${label}. If the question does not name a company or ticker, answer about this company — start by resolving ${ticker}. If the question does name a different company or ticker, use that one instead.`;
+}
+
+export function buildAgentMessages(question, context = {}) {
+  const system = getAgentSystemPrompt();
+  const line = analysisContextLine(context);
   return [
-    { role: "system", content: getAgentSystemPrompt() },
+    { role: "system", content: line ? `${system}\n\n${line}` : system },
     { role: "user", content: String(question ?? "") },
   ];
 }

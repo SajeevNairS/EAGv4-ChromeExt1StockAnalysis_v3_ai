@@ -81,6 +81,10 @@ call, one at a time, instead of receiving a prebuilt prompt:
   answer must trace to a tool result (the same rule as report validation).
   An untraced figure keeps the answer visible but adds a warning beside it.
 
+A question that names no company defaults to the company whose analysis is
+loaded in the dashboard (its ticker and name are passed as context); a
+company named in the question always wins.
+
 The Agent tab uses the same model settings as reports — set the URL and
 model in **Settings** (for this project
 `http://localhost:8000/v1/chat/completions`, model `muse-glimmer-1.5-30b`).

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createTrace } from "../src/agent/trace.js";
-import { buildAgentMessages, getAgentSystemPrompt } from "../src/agent/prompt.js";
+import { analysisContextLine, buildAgentMessages, getAgentSystemPrompt } from "../src/agent/prompt.js";
 
 test("trace: a step renders thought, args and result in order", () => {
   const trace = createTrace("What is NVDA's revenue growth?");
@@ -50,4 +50,23 @@ test("prompt: buildAgentMessages seeds system then the user question", () => {
   assert.equal(messages[0].role, "system");
   assert.equal(messages[1].role, "user");
   assert.equal(messages[1].content, "Compare NVDA and AMD");
+});
+
+test("prompt: a loaded analysis is offered as the default company", () => {
+  const messages = buildAgentMessages("How is it doing?", { ticker: "nvda", name: "NVIDIA Corporation" });
+  assert.match(messages[0].content, /Current analysis loaded in the dashboard: NVDA \(NVIDIA Corporation\)/);
+  assert.match(messages[0].content, /If the question does not name a company or ticker, answer about this company/);
+  assert.match(messages[0].content, /start by resolving NVDA/);
+  assert.match(messages[0].content, /If the question does name a different company or ticker, use that one instead/);
+  // The question itself is left untouched.
+  assert.equal(messages[1].content, "How is it doing?");
+});
+
+test("prompt: no context line without a ticker, and a name is optional", () => {
+  assert.equal(analysisContextLine(), null);
+  assert.equal(analysisContextLine({}), null);
+  assert.equal(analysisContextLine({ ticker: "  " }), null);
+  assert.doesNotMatch(buildAgentMessages("Hi")[0].content, /Current analysis loaded/);
+  assert.match(analysisContextLine({ ticker: "SPY" }), /Current analysis loaded in the dashboard: SPY\./);
+  assert.match(analysisContextLine({ ticker: "AAPL", name: "AAPL" }), /: AAPL\./);
 });

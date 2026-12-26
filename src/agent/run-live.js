@@ -73,7 +73,7 @@ function makeLlm(transport, signal) {
   };
 }
 
-export async function runLive({ question, onStep, signal, peerSets, demo = false, deps: overrides } = {}) {
+export async function runLive({ question, onStep, signal, peerSets, demo = false, deps: overrides, context } = {}) {
   const getConfig = overrides?.getModelConfig ?? getModelConfig;
   const settings = await getConfig();
   if (!settings?.model) {
@@ -99,6 +99,7 @@ export async function runLive({ question, onStep, signal, peerSets, demo = false
     onStep,
     signal,
     toolNames: TOOLS.map((t) => t.name),
+    context,
     checkAnswer: (finalText, steps) => checkAnswerNumbers(finalText, steps),
   });
 }
