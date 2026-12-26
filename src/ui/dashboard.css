@@ -215,6 +215,8 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--muted)
 .agent-history-meta{margin:0 0 .6rem;color:var(--muted);font-size:.85rem}
 .agent-history-markdown{margin:.6rem 0 0;padding:.7rem;border-radius:.5rem;background:rgba(15,23,42,.05);white-space:pre-wrap;word-break:break-word;font-size:.82rem;overflow:auto}
 .agent-warning{margin-top:.75rem;padding:.7rem .9rem;border:1px solid rgba(217,119,6,.4);border-radius:.6rem;background:rgba(217,119,6,.08);color:#92400e}
+.agent-usage{margin-top:.75rem;color:var(--muted);font-size:.88rem}
+.agent-usage.warning{color:#92400e;font-weight:600}
 .agent-clarify{margin-top:1rem;padding:1rem;border:1px solid rgba(37,99,235,.4);border-radius:.6rem;background:rgba(37,99,235,.06)}
 .agent-clarify h4{margin:0 0 .4rem;font-size:.95rem}
 .agent-clarify .thought{color:var(--muted);font-style:italic;margin:0 0 .5rem}

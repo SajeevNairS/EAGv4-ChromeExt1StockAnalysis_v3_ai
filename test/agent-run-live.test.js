@@ -66,6 +66,43 @@ test("runLive: a check warning is surfaced beside the answer after one repair", 
   assert.equal(result.repairs, 1);
 });
 
+test("runLive: transport usage frames accumulate into result.usage", async () => {
+  const replies = [
+    action("resolve_ticker", { ticker: "NVDA" }),
+    final("NVDA is NVIDIA Corporation."),
+  ];
+  const result = await runLive({
+    question: "Resolve NVDA",
+    deps: {
+      getModelConfig: async () => ({ baseUrl: "http://localhost:8000/v1/chat/completions", model: "muse-glimmer-1.5-30b", temperature: 0 }),
+      makeTransport: () => async (_messages, callbacks) => {
+        callbacks?.onUsage?.({ prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 });
+        return replies.shift();
+      },
+      buildToolDeps: async () => ({
+        fetchTickerMap: async () => ({ ok: true, map: { NVDA: { cik: "1045815", name: "NVIDIA Corporation" } } }),
+        fetchSubmissions: async () => ({ ok: true, data: { sic: "3674", sicDescription: "Semiconductors" } }),
+        peerSets: {},
+      }),
+    },
+  });
+  assert.equal(result.stopped, "final");
+  assert.deepEqual(result.usage, { calls: 2, promptTokens: 200, completionTokens: 40, totalTokens: 240, maxPromptTokens: 100 });
+});
+
+test("runLive: usage counts calls even when the server reports no usage frames", async () => {
+  const result = await runLive({
+    question: "Resolve NVDA",
+    deps: {
+      getModelConfig: async () => ({ baseUrl: "http://localhost:8000/v1/chat/completions", model: "muse-glimmer-1.5-30b", temperature: 0 }),
+      makeTransport: () => async () => final("NVDA is NVIDIA Corporation."),
+      buildToolDeps: async () => ({ peerSets: {} }),
+    },
+  });
+  assert.equal(result.stopped, "final");
+  assert.deepEqual(result.usage, { calls: 1, promptTokens: 0, completionTokens: 0, totalTokens: 0, maxPromptTokens: 0 });
+});
+
 test("runLive: onClarify is forwarded and the answers feed the next tool call", async () => {
   const replies = [
     JSON.stringify({ thought: "I need the growth assumption", clarify: { question: "What growth rate should I assume?", fields: [{ name: "growth", label: "Annual growth rate", type: "percent" }] } }),

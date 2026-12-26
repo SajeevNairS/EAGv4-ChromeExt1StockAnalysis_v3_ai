@@ -1412,6 +1412,21 @@ function askAgentClarification({ thought, clarify, signal }) {
   });
 }
 
+// Token usage for a settled run, from the server's stream_options frames
+// (accumulated in run-live.js). A prompt within 20% of the configured
+// budget gets a warning — the 32K default is the model's context ceiling.
+// Empty when no model call was made; "not reported" when the server sent
+// no usage frames.
+function agentUsageHtml(result, budget) {
+  const usage = result?.usage;
+  if (!usage || !usage.calls) return "";
+  if (!usage.totalTokens) {
+    return `<p class="agent-usage">Model calls: ${usage.calls} · token usage not reported by the server.</p>`;
+  }
+  const nearBudget = Number.isFinite(budget) && budget > 0 && usage.maxPromptTokens >= 0.8 * budget;
+  return `<p class="agent-usage${nearBudget ? " warning" : ""}">Tokens: ${formatNumber(usage.promptTokens)} in / ${formatNumber(usage.completionTokens)} out (${formatNumber(usage.totalTokens)} total) · ${usage.calls} model call${usage.calls === 1 ? "" : "s"}${nearBudget ? ` · prompt is approaching the ${formatNumber(budget)}-token context budget` : ""}</p>`;
+}
+
 // Suggested follow-ups under a final answer: template-based chips from the
 // tools actually used (src/agent/follow-ups.js), no extra model call.
 // Built with DOM APIs so chip text never passes through innerHTML; clicking
@@ -1588,6 +1603,7 @@ async function runAgentQuestion() {
     output.innerHTML = `<h3>Answer</h3>
       <p class="agent-answer">${escapeHtml(result.final)}</p>
       ${result.answerWarning ? `<p class="agent-warning">${escapeHtml(result.answerWarning)}</p>` : ""}
+      ${agentUsageHtml(result, settings.maxTokens)}
       <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`;
     $("agentDownloadTrace")?.addEventListener("click", () => downloadAgentTrace(trace));
     renderFollowUpChips(question, result);
@@ -1595,6 +1611,7 @@ async function runAgentQuestion() {
   }
   output.innerHTML = `<h3>Agent stopped</h3>
     <p class="warning">${escapeHtml(result.error ?? "The agent stopped without an answer.")}</p>
+    ${agentUsageHtml(result, settings.maxTokens)}
     <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`;
   $("agentDownloadTrace")?.addEventListener("click", () => downloadAgentTrace(trace));
 }
