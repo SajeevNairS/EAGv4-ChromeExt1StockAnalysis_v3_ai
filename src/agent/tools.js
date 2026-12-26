@@ -1,24 +1,34 @@
-// src/agent/tools.js — the five read-only tools the agent may call.
+// src/agent/tools.js — the twelve read-only tools the agent may call.
 //
 // The model chooses tools and narrates; every number comes from a tier-one
 // calculator here. Tools never fetch the network themselves: data sources are
 // injected as `deps` (bound by src/agent/run-live.js, faked in tests), and
 // all arithmetic is delegated to src/lib (computeMetrics, healthScore,
-// yearlyReturns, topMoves, runDCF, comparePeers). Pure apart from the
+// yearlyReturns, topMoves, runDCF, comparePeers, momentumSummary,
+// monthAverages, portfolioTotals, watchlistQuote, sensitivityMatrix) or to
+// the pure extractors in src/sources (extractAlerts). Pure apart from the
 // injected deps — no chrome, window, fetch or document.
 //
 // Every tool returns { ok: true, result } or { ok: false, error } and never
 // throws. Percent values are rounded to one decimal; unavailable values are
 // null, never zero.
 import { computeMetrics, healthScore } from "../lib/metrics.js";
-import { yearlyReturns, topMoves, dailyReturns } from "../lib/returns.js";
-import { runDCF, scenarioInputs, marginOfSafety } from "../lib/dcf.js";
+import { yearlyReturns, topMoves, dailyReturns, monthlyMatrix } from "../lib/returns.js";
+import { runDCF, scenarioInputs, marginOfSafety, sensitivityMatrix } from "../lib/dcf.js";
 import { comparePeers, relativePosition } from "../lib/peers.js";
+import { momentumSummary } from "../lib/technicals.js";
+import { monthAverages, monthName, quarterlyRanking, seasonalityNote } from "../lib/seasonality.js";
+import { portfolioTotals } from "../lib/portfolio.js";
+import { normalizeWatchlist, watchlistQuote } from "../lib/watchlist.js";
+import { extractAlerts, ALERT_CAP, ALERT_WINDOW_DAYS } from "../sources/alerts.js";
 
 export const TERMINAL_GROWTH = 0.03;
 export const PRICE_WINDOW_DEFAULT_DAYS = 365;
 export const PRICE_WINDOW_MIN_DAYS = 30;
 export const PRICE_WINDOW_MAX_DAYS = 1825;
+export const TECHNICALS_DEFAULT_DAYS = 730;
+export const SEASONALITY_DEFAULT_DAYS = 1825;
+export const SENSITIVITY_AXIS_MAX = 9;
 
 // Computed-metric keys that are percentages (rounded to one decimal).
 const PERCENT_KEYS = new Set([
@@ -36,6 +46,45 @@ function padCik(value) {
   const digits = String(value ?? "").replace(/\D/g, "");
   return digits ? digits.padStart(10, "0") : "";
 }
+// Clamp an optional `days` argument to the shared price-window bounds.
+function daysArg(value, fallback) {
+  return Number.isFinite(value)
+    ? Math.min(PRICE_WINDOW_MAX_DAYS, Math.max(PRICE_WINDOW_MIN_DAYS, Math.trunc(value)))
+    : fallback;
+}
+
+// Fetch candles through the injected price source. Returns { ok, candles }
+// or { ok: false, error } — callers turn the error into a tool failure.
+async function fetchCandles(deps, ticker) {
+  if (typeof deps?.fetchPrices !== "function") return { ok: false, error: "No price source is configured." };
+  let res;
+  try {
+    res = await deps.fetchPrices(ticker);
+  } catch (err) {
+    return { ok: false, error: `Could not load price history for ${ticker}: ${err?.message ?? String(err)}` };
+  }
+  if (!res?.ok || !Array.isArray(res.candles) || res.candles.length === 0) {
+    return { ok: false, error: `No price history was returned for ${ticker}. The price source may be unavailable, or the symbol may not trade.` };
+  }
+  return { ok: true, candles: [...res.candles].sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? ""))) };
+}
+
+// Trim sorted candles to the trailing `days` window ending at the latest date.
+function windowCandles(sorted, days) {
+  const latestMs = Date.parse(sorted[sorted.length - 1]?.date);
+  if (!Number.isFinite(latestMs)) return sorted.slice(-days);
+  const cutoff = latestMs - days * 24 * 60 * 60 * 1000;
+  const window = sorted.filter((c) => Number.isFinite(Date.parse(c.date)) && Date.parse(c.date) >= cutoff);
+  return window.length > 0 ? window : [sorted[sorted.length - 1]];
+}
+
+// Margin of safety as a one-decimal percent, or null without a usable price.
+// marginOfSafety returns { pct, ... }; the pct field is what tools report.
+function mosPct(fairValue, price) {
+  if (!Number.isFinite(price) || price <= 0) return null;
+  return round1(marginOfSafety(fairValue, price).pct);
+}
+
 // Unwrap a tier-one { ok, <field> } result, or pass a plain value through.
 function unwrap(res, field) {
   if (res && typeof res === "object" && "ok" in res) {
@@ -194,7 +243,7 @@ async function runDcf(args, deps) {
     return {
       fairValue: res.fairValue,
       enterpriseValue: res.enterpriseValue,
-      marginOfSafetyPct: price === null ? null : round1(marginOfSafety(res.fairValue, price)),
+      marginOfSafetyPct: mosPct(res.fairValue, price),
     };
   };
   const base = runOne(baseInput);
@@ -312,6 +361,322 @@ async function comparePeersTool(args, deps) {
 }
 
 
+// ---------- get_portfolio ----------
+
+// Load holdings from the injected store (or a static deps.holdings array).
+async function loadHoldingsOr(args, deps) {
+  void args;
+  if (typeof deps?.loadHoldings === "function") {
+    try {
+      return { ok: true, holdings: await deps.loadHoldings() };
+    } catch (err) {
+      return { ok: false, error: `Could not load your portfolio: ${err?.message ?? String(err)}` };
+    }
+  }
+  if (Array.isArray(deps?.holdings)) return { ok: true, holdings: deps.holdings };
+  return { ok: false, error: "No portfolio source is configured." };
+}
+
+async function getPortfolio(args, deps) {
+  const loaded = await loadHoldingsOr(args, deps);
+  if (!loaded.ok) return fail(loaded.error);
+  const clean = (Array.isArray(loaded.holdings) ? loaded.holdings : [])
+    .filter((h) => h && typeof h.ticker === "string" && h.ticker.trim() !== "" && Number.isFinite(h.shares) && Number.isFinite(h.costBasis));
+  if (clean.length === 0) {
+    return ok({ count: 0, pricedCount: 0, marketValue: 0, costValue: 0, gain: 0, gainPct: null, missing: [], rows: [], available: false });
+  }
+  // Latest close per holding; a failed fetch leaves the holding unpriced
+  // (reported in `missing`), never counted as zero.
+  const priceMap = {};
+  if (typeof deps?.fetchPrices === "function") {
+    for (const holding of clean) {
+      const ticker = holding.ticker.trim().toUpperCase();
+      try {
+        const res = await deps.fetchPrices(ticker);
+        const candles = Array.isArray(res?.candles) ? res.candles : [];
+        if (res?.ok && candles.length > 0) {
+          const latest = [...candles].sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? ""))).at(-1);
+          if (Number.isFinite(latest?.close)) priceMap[ticker] = latest.close;
+        }
+      } catch { /* unpriced */ }
+    }
+  }
+  const totals = portfolioTotals(clean, priceMap);
+  return ok({
+    count: clean.length,
+    pricedCount: totals.pricedCount,
+    marketValue: totals.marketValue,
+    costValue: totals.costValue,
+    gain: totals.gain,
+    gainPct: round1(totals.gainPct),
+    missing: totals.missing,
+    rows: totals.rows.map((row) => ({ ...row, gainPct: round1(row.gainPct) })),
+    available: totals.available,
+  });
+}
+
+// ---------- get_watchlist ----------
+
+async function getWatchlist(args, deps) {
+  void args;
+  let raw;
+  if (typeof deps?.loadWatchlist === "function") {
+    try {
+      raw = await deps.loadWatchlist();
+    } catch (err) {
+      return fail(`Could not load your watchlist: ${err?.message ?? String(err)}`);
+    }
+  } else if (Array.isArray(deps?.watchlist)) {
+    raw = deps.watchlist;
+  } else {
+    return fail("No watchlist source is configured.");
+  }
+  const tickers = normalizeWatchlist(raw);
+  if (tickers.length === 0) return ok({ count: 0, quotes: [] });
+  // Company names are best-effort extras; a failed map leaves names null.
+  const names = {};
+  if (typeof deps?.fetchTickerMap === "function") {
+    try {
+      const res = await deps.fetchTickerMap();
+      const map = res?.ok === false ? null : isObject(res?.map ?? res) ? res.map ?? res : null;
+      if (map) for (const [key, entry] of Object.entries(map)) names[key.toUpperCase()] = entry;
+    } catch { /* names stay null */ }
+  }
+  const quotes = [];
+  for (const ticker of tickers) {
+    let quote = { available: false, last: null, prev: null, change: null, changePct: null, date: null, sparkCloses: [] };
+    if (typeof deps?.fetchPrices === "function") {
+      try {
+        const res = await deps.fetchPrices(ticker);
+        if (res?.ok && Array.isArray(res.candles)) quote = watchlistQuote(res.candles);
+      } catch { /* quote stays unavailable */ }
+    }
+    quotes.push({
+      ticker,
+      name: names[ticker]?.name ?? names[ticker]?.title ?? null,
+      available: quote.available,
+      last: quote.last,
+      prev: quote.prev,
+      change: quote.change,
+      changePct: round1(quote.changePct),
+      date: quote.date,
+      sparkCloses: quote.sparkCloses,
+    });
+  }
+  return ok({ count: tickers.length, quotes });
+}
+
+// ---------- get_technicals ----------
+
+async function getTechnicals(args, deps) {
+  const ticker = normTicker(args?.ticker);
+  if (!ticker) return fail('A ticker symbol is required: pass a string such as "AAPL".');
+  const days = daysArg(args?.days, TECHNICALS_DEFAULT_DAYS);
+  const fetched = await fetchCandles(deps, ticker);
+  if (!fetched.ok) return fail(fetched.error);
+  const window = windowCandles(fetched.candles, days);
+  const summary = momentumSummary(window);
+  const latest = window[window.length - 1];
+  const movingAverage = (m) => ({
+    available: m.available,
+    value: Number.isFinite(m.value) ? m.value : null,
+    above: m.available ? m.above : null,
+    window: m.window,
+  });
+  return ok({
+    ticker,
+    days,
+    latestDate: latest?.date ?? null,
+    latestClose: Number.isFinite(latest?.close) ? latest.close : null,
+    count: window.length,
+    rsi: { available: summary.rsi.available, value: round1(summary.rsi.value), period: summary.rsi.period },
+    ma50: movingAverage(summary.ma50),
+    ma200: movingAverage(summary.ma200),
+    range52w: {
+      available: summary.range.available,
+      high: Number.isFinite(summary.range.high) ? summary.range.high : null,
+      low: Number.isFinite(summary.range.low) ? summary.range.low : null,
+      positionPct: round1(summary.range.positionPct),
+      weeks: summary.range.weeks,
+    },
+    label: summary.label,
+    score: summary.score,
+    reasons: summary.reasons,
+  });
+}
+
+// ---------- get_seasonality ----------
+
+async function getSeasonality(args, deps) {
+  const ticker = normTicker(args?.ticker);
+  if (!ticker) return fail('A ticker symbol is required: pass a string such as "AAPL".');
+  const days = daysArg(args?.days, SEASONALITY_DEFAULT_DAYS);
+  const fetched = await fetchCandles(deps, ticker);
+  if (!fetched.ok) return fail(fetched.error);
+  const window = windowCandles(fetched.candles, days);
+  const averages = monthAverages(monthlyMatrix(window));
+  const latest = window[window.length - 1];
+  return ok({
+    ticker,
+    days,
+    latestDate: latest?.date ?? null,
+    count: window.length,
+    months: averages.map((m) => ({
+      month: m.month,
+      name: monthName(m.month),
+      meanPct: round1(m.meanPct),
+      years: m.years,
+      best: round1(m.best),
+      worst: round1(m.worst),
+    })),
+    quarters: quarterlyRanking(dailyReturns(window)).map((q) => ({
+      quarter: q.quarter,
+      meanPct: round1(q.meanPct),
+      observations: q.observations,
+      rank: q.rank,
+    })),
+    note: seasonalityNote(averages),
+  });
+}
+
+// ---------- get_recent_filings ----------
+
+// With a ticker, check that one company; without one, check the portfolio
+// holdings. SEC filings only — 8-K, 10-Q and 10-K inside the window.
+async function getRecentFilings(args, deps) {
+  const ticker = normTicker(args?.ticker);
+  const windowDays = Number.isFinite(args?.windowDays)
+    ? Math.min(365, Math.max(1, Math.trunc(args.windowDays)))
+    : ALERT_WINDOW_DAYS;
+  if (typeof deps?.fetchTickerMap !== "function" || typeof deps?.fetchSubmissions !== "function") {
+    return fail("No SEC filings source is configured.");
+  }
+  let tickers;
+  if (ticker) {
+    tickers = [ticker];
+  } else {
+    const loaded = await loadHoldingsOr(args, deps);
+    if (!loaded.ok) return fail(loaded.error);
+    tickers = [...new Set((Array.isArray(loaded.holdings) ? loaded.holdings : []).map((h) => normTicker(h?.ticker)).filter(Boolean))];
+  }
+  if (tickers.length === 0) {
+    return ok({ source: ticker ? "ticker" : "portfolio", tickers: [], alerts: [], skipped: [], windowDays });
+  }
+  let raw;
+  try {
+    raw = await deps.fetchTickerMap();
+  } catch (err) {
+    return fail(`Could not load the SEC company list: ${err?.message ?? String(err)}`);
+  }
+  if (raw?.ok === false) return fail("Could not load the SEC company list. The data source may be unavailable; try again shortly.");
+  const map = isObject(raw?.map ?? raw) ? raw.map ?? raw : null;
+  if (!map) return fail("Could not load the SEC company list. The data source may be unavailable; try again shortly.");
+  const alerts = [];
+  const skipped = [];
+  for (const t of tickers) {
+    const entry = map[t] ?? Object.entries(map).find(([key]) => String(key).toUpperCase() === t)?.[1];
+    const cik = entry ? padCik(entry.cik ?? entry.CIK) : "";
+    if (!cik) { skipped.push(t); continue; }
+    try {
+      const res = await deps.fetchSubmissions(cik);
+      if (!res?.ok || !Array.isArray(res.data?.filings)) { skipped.push(t); continue; }
+      alerts.push(...extractAlerts(res.data.filings, t, cik, { windowDays }));
+    } catch { skipped.push(t); }
+  }
+  alerts.sort((a, b) => (a.filingDate === b.filingDate
+    ? String(b.accessionNumber).localeCompare(String(a.accessionNumber))
+    : b.filingDate < a.filingDate ? -1 : 1));
+  return ok({ source: ticker ? "ticker" : "portfolio", tickers, alerts: alerts.slice(0, ALERT_CAP), skipped, windowDays });
+}
+
+// ---------- get_market_movers ----------
+
+async function getMarketMovers(args, deps) {
+  void args;
+  if (typeof deps?.fetchMovers !== "function") return fail("No market movers source is configured.");
+  let ranked;
+  try {
+    ranked = await deps.fetchMovers();
+  } catch (err) {
+    return fail(`Could not load market movers: ${err?.message ?? String(err)}`);
+  }
+  if (!ranked || typeof ranked !== "object" || !Array.isArray(ranked.gainers) || !Array.isArray(ranked.losers) || !Array.isArray(ranked.mostActive)) {
+    return fail("No market mover data was returned. The price source may be unavailable.");
+  }
+  const clean = (list) => list
+    .filter((e) => e && typeof e.ticker === "string")
+    .map((e) => ({
+      ticker: e.ticker.toUpperCase(),
+      date: e.date ?? null,
+      price: Number.isFinite(e.price) ? e.price : null,
+      prevClose: Number.isFinite(e.prevClose) ? e.prevClose : null,
+      changePct: round1(e.changePct),
+      volume: Number.isFinite(e.volume) ? e.volume : null,
+    }));
+  return ok({ gainers: clean(ranked.gainers), losers: clean(ranked.losers), mostActive: clean(ranked.mostActive) });
+}
+
+// ---------- get_dcf_sensitivity ----------
+
+// One sensitivity axis: caller-supplied percent values, or the base value
+// shifted by fixed deltas (growth ±3/±1, discount ±2/±1).
+function axisArg(value, basePct, deltas, label) {
+  if (value === undefined || value === null) return { ok: true, values: deltas.map((d) => basePct + d) };
+  if (!Array.isArray(value) || value.length === 0 || value.length > SENSITIVITY_AXIS_MAX || !value.every(Number.isFinite)) {
+    return { ok: false, error: `${label} must be a non-empty array of at most ${SENSITIVITY_AXIS_MAX} finite numbers (percents).` };
+  }
+  return { ok: true, values: value };
+}
+
+async function getDcfSensitivity(args, deps) {
+  void deps;
+  const fields = ["fcfBase", "shares", "netDebt", "growth", "discountRate"];
+  const bad = fields.filter((field) => !Number.isFinite(args?.[field]));
+  if (!args || typeof args !== "object" || bad.length > 0) {
+    return fail(`Cannot run a valuation with these inputs: ${bad.join(", ")} must be finite numbers.`);
+  }
+  const ticker = typeof args.ticker === "string" && args.ticker.trim() !== "" ? args.ticker.trim().toUpperCase() : null;
+  // The tool speaks percents (growth: 8 means 8%); the lib takes decimals.
+  // Terminal growth stays fixed at 3% across the whole grid.
+  const baseInput = {
+    fcfBase: args.fcfBase,
+    shares: args.shares,
+    netDebt: args.netDebt,
+    growthYears1to5: args.growth / 100,
+    growthYears6to10: args.growth / 100,
+    terminalGrowth: TERMINAL_GROWTH,
+    discountRate: args.discountRate / 100,
+  };
+  const base = runDCF(baseInput);
+  if (!base.ok) return fail(translateDcfRefusal(base.reason));
+  const discount = axisArg(args.discountRates, args.discountRate, [-2, -1, 0, 1, 2], "discountRates");
+  if (!discount.ok) return fail(discount.error);
+  const growth = axisArg(args.growthRates, args.growth, [-3, -1, 0, 1, 3], "growthRates");
+  if (!growth.ok) return fail(growth.error);
+  const price = Number.isFinite(args.price) && args.price > 0 ? args.price : null;
+  const matrix = sensitivityMatrix(
+    baseInput,
+    discount.values.map((v) => v / 100),
+    growth.values.map((v) => v / 100),
+  );
+  return ok({
+    ticker,
+    price,
+    discountRates: discount.values.map((v) => round1(v)),
+    growthRates: growth.values.map((v) => round1(v)),
+    rows: matrix.map((row) => row.map((cell) => (cell
+      ? { discountRate: round1(cell.discountRate * 100), growthRate: round1(cell.growthRate * 100), fairValue: cell.fairValue, marginOfSafetyPct: mosPct(cell.fairValue, price) }
+      : null))),
+    base: {
+      discountRate: round1(args.discountRate),
+      growth: round1(args.growth),
+      fairValue: base.fairValue,
+      marginOfSafetyPct: mosPct(base.fairValue, price),
+    },
+    terminalGrowth: TERMINAL_GROWTH,
+  });
+}
+
 // ---------- Registry ----------
 
 export const TOOLS = [
@@ -370,6 +735,88 @@ export const TOOLS = [
     readOnly: true,
     returns: "{ ticker, count, rows, targetPosition }",
     run: comparePeersTool,
+  },
+  {
+    name: "get_portfolio",
+    description: "The user's own holdings priced at the latest close: totals, per-holding gains, and tickers with no price. Use for questions about 'my portfolio' or 'my holdings'.",
+    parameters: [],
+    required: [],
+    readOnly: true,
+    returns: "{ count, pricedCount, marketValue, costValue, gain, gainPct, missing, rows, available }",
+    run: getPortfolio,
+  },
+  {
+    name: "get_watchlist",
+    description: "The user's watchlist tickers with the latest close vs the previous close and a 7-day sparkline of closes. Use for questions about 'my watchlist'.",
+    parameters: [],
+    required: [],
+    readOnly: true,
+    returns: "{ count, quotes: [{ ticker, name, available, last, prev, change, changePct, date, sparkCloses }] }",
+    run: getWatchlist,
+  },
+  {
+    name: "get_technicals",
+    description: "Technical snapshot: RSI (14), 50- and 200-day averages, 52-week range position, momentum label and reasons. Use for overbought/oversold or trend questions.",
+    parameters: [
+      { name: "ticker", type: "string", required: true, description: "Ticker symbol, e.g. AAPL" },
+      { name: "days", type: "integer", required: false, description: "Window in days, 30-1825 (default 730, so the 200-day average is available)" },
+    ],
+    required: ["ticker"],
+    readOnly: true,
+    returns: "{ ticker, days, latestDate, latestClose, count, rsi, ma50, ma200, range52w, label, score, reasons }",
+    run: getTechnicals,
+  },
+  {
+    name: "get_seasonality",
+    description: "Price seasonality from history only: mean monthly and quarterly returns with a note. This describes prices, not business cycles.",
+    parameters: [
+      { name: "ticker", type: "string", required: true, description: "Ticker symbol, e.g. AAPL" },
+      { name: "days", type: "integer", required: false, description: "Window in days, 30-1825 (default 1825)" },
+    ],
+    required: ["ticker"],
+    readOnly: true,
+    returns: "{ ticker, days, latestDate, count, months, quarters, note }",
+    run: getSeasonality,
+  },
+  {
+    name: "get_recent_filings",
+    description: "Recent SEC filings (8-K, 10-Q, 10-K) newest first. Pass a ticker for one company, or omit it to check the user's portfolio holdings.",
+    parameters: [
+      { name: "ticker", type: "string", required: false, description: "Ticker symbol, e.g. AAPL. Omit to check portfolio holdings." },
+      { name: "windowDays", type: "integer", required: false, description: "Lookback in days, 1-365 (default 90)" },
+    ],
+    required: [],
+    readOnly: true,
+    returns: "{ source, tickers, alerts, skipped, windowDays }",
+    run: getRecentFilings,
+  },
+  {
+    name: "get_market_movers",
+    description: "Today's top 5 gainers, losers and most-active tickers across the liquid movers universe (latest close vs previous close).",
+    parameters: [],
+    required: [],
+    readOnly: true,
+    returns: "{ gainers, losers, mostActive }",
+    run: getMarketMovers,
+  },
+  {
+    name: "get_dcf_sensitivity",
+    description: "Fair-value grid over growth and discount-rate assumptions, from the same inputs as run_dcf. Terminal growth stays fixed at 3%; invalid cells (discount rate at or below it) are null.",
+    parameters: [
+      { name: "ticker", type: "string", required: true, description: "Ticker symbol, e.g. AAPL" },
+      { name: "fcfBase", type: "number", required: true, description: "Base-year free cash flow" },
+      { name: "shares", type: "number", required: true, description: "Shares outstanding" },
+      { name: "netDebt", type: "number", required: true, description: "Net debt (debt minus cash)" },
+      { name: "growth", type: "number", required: true, description: "Base annual growth rate (percent) applied in both growth stages" },
+      { name: "discountRate", type: "number", required: true, description: "Base discount rate (percent), must exceed 3%" },
+      { name: "price", type: "number", required: false, description: "Current price, if known, to compute margin of safety" },
+      { name: "discountRates", type: "array", required: false, description: "Discount rates (percents) for the grid rows; default base ±2, ±1" },
+      { name: "growthRates", type: "array", required: false, description: "Growth rates (percents) for the grid columns; default base ±3, ±1" },
+    ],
+    required: ["ticker", "fcfBase", "shares", "netDebt", "growth", "discountRate"],
+    readOnly: true,
+    returns: "{ ticker, price, discountRates, growthRates, rows, base, terminalGrowth }",
+    run: getDcfSensitivity,
   },
 ];
 

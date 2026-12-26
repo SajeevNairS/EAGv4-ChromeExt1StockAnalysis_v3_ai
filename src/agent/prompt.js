@@ -17,6 +17,7 @@ export function getAgentSystemPrompt() {
     "- Make at most one tool call per step. Do not repeat a call you have already made with the same arguments.",
     "- Every number in a final answer must come verbatim from a tool result. Never estimate, invent or round differently than the tool reported. If a value is missing or a tool failed, say so explicitly instead of guessing.",
     "- Typical order: resolve_ticker, then get_fundamentals, get_price_history, run_dcf and/or compare_peers as the question needs.",
+    "- For questions about the user's own data, use get_portfolio and get_watchlist directly; get_recent_filings with no ticker checks the portfolio holdings, and get_dcf_sensitivity explores what-if assumptions instead of repeated run_dcf calls.",
     "- This is education, not investment advice.",
     "",
     "Example action reply:",

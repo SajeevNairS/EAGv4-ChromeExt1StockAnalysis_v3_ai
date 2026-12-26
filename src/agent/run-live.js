@@ -14,6 +14,9 @@ import { getModelConfig } from "../sources/settings.js";
 import { fetchTickerMap, fetchSubmissions } from "../sources/sec-source.js";
 import { assembleFundamentals } from "../sources/fundamentals.js";
 import { fetchPrices } from "../sources/price-source.js";
+import { loadPortfolio } from "../sources/portfolio-store.js";
+import { loadWatchlist } from "../sources/watchlist-store.js";
+import { fetchMovers } from "../sources/movers-source.js";
 import {
   loadDemoTickerMap,
   loadDemoSubmissions,
@@ -27,6 +30,9 @@ function liveToolDeps() {
     fetchSubmissions: (cik) => fetchSubmissions(cik),
     assembleFundamentals: (cik) => assembleFundamentals(cik),
     fetchPrices: (ticker) => fetchPrices(ticker),
+    loadHoldings: () => loadPortfolio(),
+    loadWatchlist: () => loadWatchlist(),
+    fetchMovers: () => fetchMovers(),
   };
 }
 
@@ -54,6 +60,9 @@ function demoToolDeps() {
       return ticker ? assembleDemoFundamentals(ticker) : { ok: false, reason: "no_demo_data" };
     },
     fetchPrices: (ticker) => loadDemoPrices(ticker),
+    loadHoldings: () => loadPortfolio(),
+    loadWatchlist: () => loadWatchlist(),
+    fetchMovers: () => fetchMovers({ fetchFn: (ticker) => loadDemoPrices(ticker) }),
   };
 }
 

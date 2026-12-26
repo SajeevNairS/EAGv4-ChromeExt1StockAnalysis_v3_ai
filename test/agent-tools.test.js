@@ -53,9 +53,9 @@ const baseDeps = () => ({
   fetchPrices: async () => ({ ok: true, candles: makeCandles("2024-01-01", "2024-12-31", (i) => 100 + i) }),
 });
 
-test("registry: five read-only tools, prompt list names each", () => {
-  assert.equal(TOOLS.length, 5);
-  assert.deepEqual(TOOLS.map((t) => t.name), ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers"]);
+test("registry: twelve read-only tools, prompt list names each", () => {
+  assert.equal(TOOLS.length, 12);
+  assert.deepEqual(TOOLS.map((t) => t.name), ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity"]);
   assert.equal(assertReadOnly(), true);
   const prompt = toolListForPrompt();
   for (const name of TOOLS.map((t) => t.name)) assert.match(prompt, new RegExp(name));
@@ -180,4 +180,233 @@ test("compare_peers: unconfigured ticker lists the available peer sets", async (
   assert.equal(res.ok, false);
   assert.equal(res.error, "No peer set is configured for 'AAPL'. Available peer sets are: NVDA.");
 });
+
+test("run_dcf: marginOfSafetyPct is a number when a price is supplied", async () => {
+  const res = await runTool("run_dcf", { ticker: "AAPL", fcfBase: 10000, shares: 1000, netDebt: 0, growth: 8, discountRate: 10, price: 100 }, {});
+  assert.equal(res.ok, true);
+  assert.ok(Number.isFinite(res.result.marginOfSafetyPct));
+  assert.equal(res.result.marginOfSafetyPct, res.result.scenarios.base.marginOfSafetyPct);
+  assert.ok(Number.isFinite(res.result.scenarios.bull.marginOfSafetyPct));
+  const noPrice = await runTool("run_dcf", { ticker: "AAPL", fcfBase: 10000, shares: 1000, netDebt: 0, growth: 8, discountRate: 10 }, {});
+  assert.equal(noPrice.ok, true);
+  assert.equal(noPrice.result.marginOfSafetyPct, null);
+});
+
+// ---------- get_portfolio ----------
+
+const PORTFOLIO_HOLDINGS = [
+  { ticker: "NVDA", shares: 10, costBasis: 100 },
+  { ticker: "AMD", shares: 20, costBasis: 50 },
+  { ticker: "ZZZZ", shares: 5, costBasis: 10 },
+];
+
+test("get_portfolio: prices holdings, totals gains, unpriced holdings are missing", async () => {
+  const deps = {
+    loadHoldings: async () => PORTFOLIO_HOLDINGS,
+    fetchPrices: async (ticker) => (ticker === "ZZZZ"
+      ? { ok: false }
+      : { ok: true, candles: [{ date: "2024-12-31", close: { NVDA: 120, AMD: 40 }[ticker] }] }),
+  };
+  const res = await runTool("get_portfolio", {}, deps);
+  assert.equal(res.ok, true);
+  assert.equal(res.result.count, 3);
+  assert.equal(res.result.pricedCount, 2);
+  assert.equal(res.result.marketValue, 2000);
+  assert.equal(res.result.costValue, 2000);
+  assert.equal(res.result.gain, 0);
+  assert.equal(res.result.gainPct, 0);
+  assert.deepEqual(res.result.missing, ["ZZZZ"]);
+  assert.equal(res.result.rows.find((r) => r.ticker === "NVDA").gainPct, 20);
+  assert.equal(res.result.rows.find((r) => r.ticker === "ZZZZ").available, false);
+});
+
+test("get_portfolio: empty holdings and unconfigured source", async () => {
+  const empty = await runTool("get_portfolio", {}, { loadHoldings: async () => [] });
+  assert.equal(empty.ok, true);
+  assert.equal(empty.result.count, 0);
+  assert.equal(empty.result.gainPct, null);
+  const unconfigured = await runTool("get_portfolio", {}, {});
+  assert.equal(unconfigured.ok, false);
+  assert.match(unconfigured.error, /No portfolio source is configured/);
+});
+// ---------- get_watchlist ----------
+
+test("get_watchlist: quotes use latest vs previous close, changePct rounded", async () => {
+  const deps = {
+    loadWatchlist: async () => ["nvda", "AMD", "nvda"],
+    fetchTickerMap: async () => ({ ok: true, map: TICKER_MAP }),
+    fetchPrices: async () => ({ ok: true, candles: [
+      { date: "2024-12-30", close: 100 },
+      { date: "2024-12-31", close: 102.34 },
+    ] }),
+  };
+  const res = await runTool("get_watchlist", {}, deps);
+  assert.equal(res.ok, true);
+  assert.equal(res.result.count, 2);
+  assert.equal(res.result.quotes[0].ticker, "NVDA");
+  assert.equal(res.result.quotes[0].name, "NVIDIA Corporation");
+  assert.equal(res.result.quotes[0].last, 102.34);
+  assert.equal(res.result.quotes[0].changePct, 2.3);
+  assert.deepEqual(res.result.quotes[0].sparkCloses, [100, 102.34]);
+});
+
+test("get_watchlist: empty list and unconfigured source", async () => {
+  const empty = await runTool("get_watchlist", {}, { watchlist: [] });
+  assert.equal(empty.ok, true);
+  assert.deepEqual(empty.result, { count: 0, quotes: [] });
+  const unconfigured = await runTool("get_watchlist", {}, {});
+  assert.equal(unconfigured.ok, false);
+  assert.match(unconfigured.error, /No watchlist source is configured/);
+});
+
+// ---------- get_technicals ----------
+
+test("get_technicals: RSI, moving averages and range position from candles", async () => {
+  const deps = { fetchPrices: async () => ({ ok: true, candles: makeCandles("2023-01-01", "2024-12-31", (i) => 100 + i) }) };
+  const res = await runTool("get_technicals", { ticker: "NVDA" }, deps);
+  assert.equal(res.ok, true);
+  assert.equal(res.result.ticker, "NVDA");
+  assert.equal(res.result.days, 730);
+  assert.equal(res.result.rsi.available, true);
+  assert.equal(res.result.rsi.value, 100);
+  assert.equal(res.result.ma50.available, true);
+  assert.equal(res.result.ma200.available, true);
+  assert.equal(res.result.ma50.above, true);
+  assert.equal(res.result.range52w.available, true);
+  assert.equal(res.result.range52w.positionPct, 100);
+  assert.equal(typeof res.result.label, "string");
+  assert.ok(res.result.reasons.length > 0);
+});
+
+test("get_technicals: short history reports unavailable indicators instead of failing", async () => {
+  const deps = { fetchPrices: async () => ({ ok: true, candles: makeCandles("2024-12-20", "2024-12-31", (i) => 100 + i) }) };
+  const res = await runTool("get_technicals", { ticker: "NVDA", days: 30 }, deps);
+  assert.equal(res.ok, true);
+  assert.equal(res.result.rsi.available, false);
+  assert.equal(res.result.rsi.value, null);
+  assert.equal(res.result.ma200.available, false);
+  assert.equal(res.result.ma200.value, null);
+});
+
+// ---------- get_seasonality ----------
+
+test("get_seasonality: monthly and quarterly averages with a seasonality note", async () => {
+  const deps = { fetchPrices: async () => ({ ok: true, candles: makeCandles("2022-01-01", "2024-12-31", (i) => 100 + i) }) };
+  const res = await runTool("get_seasonality", { ticker: "NVDA" }, deps);
+  assert.equal(res.ok, true);
+  assert.equal(res.result.months.length, 12);
+  assert.equal(res.result.months[0].name, "Jan");
+  assert.equal(res.result.months[0].years, 3);
+  assert.ok(Number.isFinite(res.result.months[0].meanPct));
+  assert.equal(res.result.quarters.length, 4);
+  assert.equal(res.result.quarters[0].rank, 1);
+  assert.match(res.result.note, /strongest month/);
+});
+
+// ---------- get_recent_filings ----------
+
+function filing(form, filingDate, accessionNumber) {
+  return { form, filingDate, accessionNumber, primaryDocument: "x.htm" };
+}
+
+function filingDeps() {
+  const today = new Date().toISOString().slice(0, 10);
+  const old = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return {
+    fetchTickerMap: async () => ({ ok: true, map: TICKER_MAP }),
+    fetchSubmissions: async () => ({ ok: true, data: { filings: [
+      filing("8-K", today, "0001045815-26-000001"),
+      filing("4", today, "0001045815-26-000002"),
+      filing("10-Q", old, "0001045815-26-000003"),
+    ] } }),
+    loadHoldings: async () => [{ ticker: "NVDA", shares: 1, costBasis: 1 }],
+  };
+}
+
+test("get_recent_filings: one ticker filters to 8-K/10-Q/10-K inside the window", async () => {
+  const res = await runTool("get_recent_filings", { ticker: "NVDA" }, filingDeps());
+  assert.equal(res.ok, true);
+  assert.equal(res.result.source, "ticker");
+  assert.equal(res.result.windowDays, 90);
+  assert.equal(res.result.alerts.length, 1);
+  assert.equal(res.result.alerts[0].form, "8-K");
+  assert.equal(res.result.alerts[0].ticker, "NVDA");
+  assert.match(res.result.alerts[0].url, /sec\.gov\/Archives\/edgar\/data\/1045815\//);
+});
+
+test("get_recent_filings: no ticker checks portfolio holdings; unknown tickers are skipped", async () => {
+  const portfolio = await runTool("get_recent_filings", {}, filingDeps());
+  assert.equal(portfolio.ok, true);
+  assert.equal(portfolio.result.source, "portfolio");
+  assert.deepEqual(portfolio.result.tickers, ["NVDA"]);
+  const unknown = await runTool("get_recent_filings", { ticker: "SPY" }, filingDeps());
+  assert.equal(unknown.ok, true);
+  assert.deepEqual(unknown.result.alerts, []);
+  assert.deepEqual(unknown.result.skipped, ["SPY"]);
+});
+
+// ---------- get_market_movers ----------
+
+test("get_market_movers: passes through ranked lists with changePct rounded", async () => {
+  const deps = {
+    fetchMovers: async () => ({
+      gainers: [{ ticker: "nvda", date: "2024-12-31", price: 102.34, prevClose: 100, changePct: 2.34, volume: 1000 }],
+      losers: [{ ticker: "AMD", date: "2024-12-31", price: 98, prevClose: 100, changePct: -1.99, volume: 500 }],
+      mostActive: [{ ticker: "AMD", date: "2024-12-31", price: 98, prevClose: 100, changePct: -1.99, volume: 9000 }],
+    }),
+  };
+  const res = await runTool("get_market_movers", {}, deps);
+  assert.equal(res.ok, true);
+  assert.equal(res.result.gainers[0].ticker, "NVDA");
+  assert.equal(res.result.gainers[0].changePct, 2.3);
+  assert.equal(res.result.losers[0].changePct, -2);
+  assert.equal(res.result.mostActive[0].volume, 9000);
+});
+
+test("get_market_movers: unconfigured source is a typed error", async () => {
+  const res = await runTool("get_market_movers", {}, {});
+  assert.equal(res.ok, false);
+  assert.match(res.error, /No market movers source is configured/);
+});
+
+// ---------- get_dcf_sensitivity ----------
+
+test("get_dcf_sensitivity: default 5x5 grid around the base assumptions", async () => {
+  const res = await runTool("get_dcf_sensitivity", { ticker: "AAPL", fcfBase: 10000, shares: 1000, netDebt: 0, growth: 8, discountRate: 10, price: 100 }, {});
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.result.discountRates, [8, 9, 10, 11, 12]);
+  assert.deepEqual(res.result.growthRates, [5, 7, 8, 9, 11]);
+  assert.equal(res.result.rows.length, 5);
+  assert.ok(res.result.rows.every((row) => row.length === 5));
+  assert.equal(res.result.rows[2][2].fairValue, res.result.base.fairValue);
+  assert.equal(res.result.rows[2][2].discountRate, 10);
+  assert.equal(res.result.rows[2][2].growthRate, 8);
+  assert.ok(Number.isFinite(res.result.base.marginOfSafetyPct));
+  assert.ok(res.result.rows[0][0].fairValue > res.result.rows[4][4].fairValue);
+  assert.equal(res.result.terminalGrowth, TERMINAL_GROWTH);
+});
+
+test("get_dcf_sensitivity: custom axes and null cells at or below terminal growth", async () => {
+  const res = await runTool("get_dcf_sensitivity", { ticker: "AAPL", fcfBase: 10000, shares: 1000, netDebt: 0, growth: 8, discountRate: 10, discountRates: [3, 10], growthRates: [6, 10] }, {});
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.result.discountRates, [3, 10]);
+  assert.deepEqual(res.result.growthRates, [6, 10]);
+  assert.equal(res.result.rows[0][0], null);
+  assert.ok(Number.isFinite(res.result.rows[1][1].fairValue));
+  assert.equal(res.result.base.marginOfSafetyPct, null);
+});
+
+test("get_dcf_sensitivity: base refusal and malformed axes are typed errors", async () => {
+  const refusal = await runTool("get_dcf_sensitivity", { ticker: "AAPL", fcfBase: 10000, shares: 1000, netDebt: 0, growth: 8, discountRate: 3 }, {});
+  assert.equal(refusal.ok, false);
+  assert.match(refusal.error, /discount rate does not exceed the terminal growth rate/);
+  const badAxis = await runTool("get_dcf_sensitivity", { ticker: "AAPL", fcfBase: 10000, shares: 1000, netDebt: 0, growth: 8, discountRate: 10, discountRates: [] }, {});
+  assert.equal(badAxis.ok, false);
+  assert.match(badAxis.error, /discountRates must be a non-empty array/);
+  const missing = await runTool("get_dcf_sensitivity", { ticker: "AAPL", fcfBase: 10000 }, {});
+  assert.equal(missing.ok, false);
+  assert.match(missing.error, /shares, netDebt, growth, discountRate/);
+});
+
+
 

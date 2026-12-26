@@ -33,9 +33,9 @@ test("trace: an empty trace renders the header without throwing", () => {
   assert.match(md, /\(No steps yet\.\)/);
 });
 
-test("prompt: system prompt lists all five tools and the no-estimates rule", () => {
+test("prompt: system prompt lists all twelve tools and the no-estimates rule", () => {
   const prompt = getAgentSystemPrompt();
-  for (const name of ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers"]) {
+  for (const name of ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity"]) {
     assert.match(prompt, new RegExp(name));
   }
   assert.match(prompt, /exactly one of "action" or "final"/);

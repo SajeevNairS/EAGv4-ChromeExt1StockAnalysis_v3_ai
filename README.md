@@ -69,10 +69,15 @@ local model. Ask a question (for example *"Compare NVDA and AMD on valuation
 and say which looks better supported"*) and the model decides which tools to
 call, one at a time, instead of receiving a prebuilt prompt:
 
-- **Tools** (`src/agent/tools.js`, all read-only): `resolve_ticker`,
-  `get_fundamentals`, `get_price_history`, `run_dcf`, and `compare_peers`.
+- **Tools** (`src/agent/tools.js`, all read-only, twelve): `resolve_ticker`,
+  `get_fundamentals`, `get_price_history`, `run_dcf`, `compare_peers`,
+  `get_portfolio`, `get_watchlist`, `get_technicals`, `get_seasonality`,
+  `get_recent_filings`, `get_market_movers`, and `get_dcf_sensitivity`.
   Every figure is delegated to the deterministic `src/lib/` modules used by
   the dashboard; unavailable values come back as `null`, never estimates.
+  The portfolio/watchlist tools read the same local `chrome.storage.local`
+  stores as the dashboard, so answers about “my holdings” are grounded in
+  this device only.
 - **Loop** (`src/agent/loop.js`): at most 8 steps, one retry after an
   invalid reply, the first tool failure stops the run, and aborting the
   run stops it. Every step (thought, args, result or error) is shown live

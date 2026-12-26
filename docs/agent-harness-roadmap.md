@@ -1,11 +1,12 @@
 # Agent harness — enhancement roadmap (evaluation)
 
-Status: **proposed, not implemented.** This document records an evaluation of
-additional agentic-harness features for Equity Lens, grounded in the current
-code: the harness in `src/agent/`, the five read-only tools, the tier-one
-calculators in `src/lib/`, and the dashboard features (portfolio, watchlist,
-movers, filing alerts, price-only ETFs) that the agent currently cannot see.
-No code changes are made by this document.
+Status: **Tier 1, items 1–2 implemented** (seven new read-only tools, see
+below); items 3–5 and Tiers 2–3 remain proposed. This document records an
+evaluation of additional agentic-harness features for Equity Lens, grounded
+in the current code: the harness in `src/agent/`, the original five read-only
+tools, the tier-one calculators in `src/lib/`, and the dashboard features
+(portfolio, watchlist, movers, filing alerts, price-only ETFs) that the agent
+could not initially see.
 
 ## The key observation
 
@@ -36,6 +37,12 @@ user asks most.
 - Risk: low. The stores are local-only, which also reinforces the privacy
   story ("holdings never leave this device").
 
+**Implemented:** `get_portfolio` (via `portfolioTotals`, priced at the latest
+close; unpriced holdings land in `missing`, never zero) and `get_watchlist`
+(via `watchlistQuote`, names best-effort from the ticker map), bound in
+`src/agent/run-live.js` to `loadPortfolio` / `loadWatchlist` in both live and
+demo modes. Tests: `test/agent-tools.test.js`.
+
 ### 2. Expose the remaining dashboard calculators as tools
 
 The dashboard shows analysis the agent cannot access:
@@ -50,6 +57,19 @@ The dashboard shows analysis the agent cannot access:
 
 The filings and movers tools also make the agent the **unifying surface**
 for features currently scattered across the popup and right rail.
+
+**Implemented:** all five — `get_technicals` (`momentumSummary`, default 730-day
+window so the 200-day average is available), `get_seasonality`
+(`monthAverages`/`quarterlyRanking`/`seasonalityNote`, default 1825 days),
+`get_recent_filings` (`extractAlerts` over SEC submissions; no ticker checks
+portfolio holdings), `get_market_movers` (bound to `fetchMovers` in
+`run-live.js`), and `get_dcf_sensitivity` (`sensitivityMatrix`, terminal growth
+fixed at 3%, invalid cells `null`). The tool list now passes 10 tools, so the
+system prompt still lists them flat; domain grouping remains a follow-up.
+While wiring this up, a latent bug was fixed: `run_dcf` called
+`marginOfSafety()` expecting a number, but it returns `{ pct, … }`, so
+`marginOfSafetyPct` was always `null` — the new `mosPct` helper reads `.pct`,
+with a regression test.
 
 ### 3. Fix the `run_dcf` input problem: a "clarify" action
 
@@ -183,7 +203,7 @@ read-only is the defensible choice.
 ## Recommended order
 
 1. **Portfolio + watchlist tools** and **technicals/seasonality/filings/
-   movers tools** — pure coverage, existing code.
+   movers tools** — pure coverage, existing code. *(Done — seven tools added.)*
 2. **`clarify` action** for `run_dcf` assumptions, and **answer-check
    repair retry** — fix the two trust/UX flaws.
 3. **Price-only resolution** — correctness gap for benchmarks/ETFs.
