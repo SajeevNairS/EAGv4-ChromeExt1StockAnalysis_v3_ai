@@ -439,6 +439,18 @@ test("registry: fifteen read-only tools, prompt list names each", () => {
   for (const name of TOOLS.map((t) => t.name)) assert.match(prompt, new RegExp(name));
 });
 
+test("toolListForPrompt: every parameter carries its description to the model", () => {
+  const prompt = toolListForPrompt();
+  for (const tool of TOOLS) {
+    for (const p of tool.parameters) {
+      assert.ok(p.description, `${tool.name}.${p.name} has no description`);
+      assert.ok(prompt.includes(p.description), `${tool.name}.${p.name} description missing from prompt`);
+    }
+  }
+  assert.match(prompt, /Window in days, 30-1825 \(default 365\)/);
+  assert.match(prompt, /10-digit CIK from resolve_ticker/);
+});
+
 test("get_current_analysis: without a dashboard dep it reports available:false, not a failure", async () => {
   // A hard failure would stop the run; the loop must fall back to the
   // other tools when nothing is loaded.

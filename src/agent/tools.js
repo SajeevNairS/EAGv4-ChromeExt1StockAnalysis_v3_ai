@@ -1093,7 +1093,15 @@ export async function runTool(name, args, deps = {}) {
 export function toolListForPrompt() {
   return TOOLS.map((tool) => {
     const signature = tool.parameters.map((p) => `${p.name}: ${p.type}${p.required ? "" : "?"}`).join(", ");
-    return `- ${tool.name}(${signature}) — ${tool.description}\n  Returns: ${tool.returns}`;
+    const lines = [`- ${tool.name}(${signature}) — ${tool.description}`];
+    // Per-parameter descriptions go to the model too: a bare signature
+    // ("days: integer?") does not say the window is 30-1825 or what the
+    // default is, and the model cannot infer that from the tool description.
+    for (const p of tool.parameters) {
+      if (p.description) lines.push(`  - ${p.name}: ${p.type}${p.required ? "" : "?"} — ${p.description}`);
+    }
+    lines.push(`  Returns: ${tool.returns}`);
+    return lines.join("\n");
   }).join("\n");
 }
 

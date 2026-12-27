@@ -1341,6 +1341,16 @@ function appendAgentStep(step) {
   container.append(el);
 }
 
+// Settle the output area once a run ends: drop the "Running…" line and
+// append the outcome below the step cards. The steps stay visible next
+// to the final answer instead of being replaced by it.
+function settleAgentOutput(html) {
+  const output = $("agentOutput");
+  if (!output) return;
+  $("agentRunning")?.remove();
+  output.insertAdjacentHTML("beforeend", html);
+}
+
 // Pauses the agent loop until the user answers the model's clarify request.
 // Resolves { answers } on submit and { cancelled: true } on Cancel or Stop;
 // the loop feeds the answers back as a user message and resumes. Built with
@@ -1630,7 +1640,7 @@ async function runAgentQuestion() {
   setAgentControlsEnabled(false);
   const output = $("agentOutput");
   output.dataset.agentTouched = "1";
-  output.innerHTML = `<p class="muted">Running…</p><div class="agent-steps" id="agentSteps"></div>`;
+  output.innerHTML = `<p class="muted" id="agentRunning">Running…</p><div class="agent-steps" id="agentSteps"></div>`;
   const trace = createTrace(question);
   let peerSets = {};
   try {
@@ -1661,7 +1671,7 @@ async function runAgentQuestion() {
   agentRunning = false;
   setAgentControlsEnabled(Boolean(state.ticker));
   if (agentAbort.signal.aborted) {
-    output.innerHTML = `<p class="muted">Stopped.</p>`;
+    settleAgentOutput(`<p class="muted">Stopped.</p>`);
     return;
   }
   persistAgentRun(question, result, trace);
@@ -1669,19 +1679,19 @@ async function runAgentQuestion() {
     agentHistory = addExchange(agentHistory, { question, steps: result.steps, final: result.final, stopped: result.stopped });
   }
   if (result.final) {
-    output.innerHTML = `<h3>Answer</h3>
+    settleAgentOutput(`<h3>Answer</h3>
       <p class="agent-answer">${escapeHtml(result.final)}</p>
       ${result.answerWarning ? `<p class="agent-warning">${escapeHtml(result.answerWarning)}</p>` : ""}
       ${agentUsageHtml(result, settings.maxTokens)}
-      <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`;
+      <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`);
     $("agentDownloadTrace")?.addEventListener("click", () => downloadAgentTrace(trace));
     renderFollowUpChips(question, result);
     return;
   }
-  output.innerHTML = `<h3>Agent stopped</h3>
+  settleAgentOutput(`<h3>Agent stopped</h3>
     <p class="warning">${escapeHtml(result.error ?? "The agent stopped without an answer.")}</p>
     ${agentUsageHtml(result, settings.maxTokens)}
-    <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`;
+    <p><button class="btn" type="button" id="agentDownloadTrace">Download trace (.md)</button></p>`);
   $("agentDownloadTrace")?.addEventListener("click", () => downloadAgentTrace(trace));
 }
 
