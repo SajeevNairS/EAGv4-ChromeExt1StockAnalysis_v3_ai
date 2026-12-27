@@ -368,6 +368,79 @@ test("get_recent_filings: no ticker checks portfolio holdings; unknown tickers a
   assert.deepEqual(unknown.result.skipped, ["SPY"]);
 });
 
+// ---------- get_eight_k_events ----------
+
+function eightKDeps() {
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const old = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+  return {
+    fetchTickerMap: async () => ({ ok: true, map: TICKER_MAP }),
+    fetchSubmissions: async () => ({ ok: true, data: { name: "NVIDIA Corporation", filings: [
+      { form: "8-K", filingDate: today, accessionNumber: "0001045815-26-000001", primaryDocument: "nvda-1.htm", items: "2.02,9.01" },
+      { form: "8-K", filingDate: yesterday, accessionNumber: "0001045815-26-000002", primaryDocument: "nvda-2.htm", items: ["5.02"] },
+      { form: "8-K", filingDate: old, accessionNumber: "0001045815-26-000003", primaryDocument: "nvda-3.htm", items: "8.01" },
+      { form: "10-Q", filingDate: today, accessionNumber: "0001045815-26-000004", primaryDocument: "q.htm", items: "" },
+    ] } }),
+  };
+}
+
+test("get_eight_k_events: item headlines newest first, window and form applied", async () => {
+  const res = await runTool("get_eight_k_events", { ticker: "NVDA" }, eightKDeps());
+  assert.equal(res.ok, true);
+  assert.equal(res.result.ticker, "NVDA");
+  assert.equal(res.result.cik, "0001045815");
+  assert.equal(res.result.count, 2);
+  assert.equal(res.result.events[0].items[0].headline, "Item 2.02 — Results of Operations and Financial Condition");
+  assert.equal(res.result.events[0].items[1].code, "9.01");
+  assert.equal(res.result.events[1].items[0].headline, "Item 5.02 — Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers");
+  assert.match(res.result.events[0].url, /sec\.gov\/Archives\/edgar\/data\/1045815\/000104581526000001\/nvda-1\.htm/);
+});
+
+test("get_eight_k_events: unknown ticker fails, missing submissions source fails", async () => {
+  const unknown = await runTool("get_eight_k_events", { ticker: "SPY" }, eightKDeps());
+  assert.equal(unknown.ok, false);
+  assert.match(unknown.error, /No company named 'SPY'/);
+  const noSource = await runTool("get_eight_k_events", { ticker: "NVDA" }, { fetchTickerMap: eightKDeps().fetchTickerMap });
+  assert.equal(noSource.ok, false);
+  assert.match(noSource.error, /No SEC filings source is configured/);
+});
+
+// ---------- get_news ----------
+
+function newsDeps() {
+  return {
+    fetchTickerMap: async () => ({ ok: true, map: TICKER_MAP }),
+    fetchNews: async (ticker, opts) => ({
+      ok: true, ticker, companyName: opts?.companyName, company: [
+        { title: "NVDA beats estimates", link: "https://example.com/1", publishedAt: "2026-12-27T00:00:00.000Z", source: "CNBC", feed: "cnbc", description: null },
+      ], macro: [
+        { title: "Fed decision", link: "https://example.com/fed", publishedAt: null, source: "Federal Reserve", feed: "federal-reserve", description: null },
+      ], sources: ["CNBC"], unavailable: [],
+    }),
+  };
+}
+
+test("get_news: passes through company headlines; macro omitted unless requested", async () => {
+  const plain = await runTool("get_news", { ticker: "NVDA" }, newsDeps());
+  assert.equal(plain.ok, true);
+  assert.equal(plain.result.name, "NVIDIA Corporation");
+  assert.equal(plain.result.count, 1);
+  assert.equal(plain.result.items[0].source, "CNBC");
+  assert.equal("macro" in plain.result, false);
+  const withMacro = await runTool("get_news", { ticker: "NVDA", includeMacro: true }, newsDeps());
+  assert.equal(withMacro.result.macro.length, 1);
+});
+
+test("get_news: unconfigured source and total feed failure are typed errors", async () => {
+  const missing = await runTool("get_news", { ticker: "NVDA" }, {});
+  assert.equal(missing.ok, false);
+  assert.match(missing.error, /No news source is configured/);
+  const failed = await runTool("get_news", { ticker: "NVDA" }, { fetchTickerMap: newsDeps().fetchTickerMap, fetchNews: async () => ({ ok: false, reason: "all_feeds_failed", company: [], macro: [], sources: [], unavailable: [] }) });
+  assert.equal(failed.ok, false);
+  assert.match(failed.error, /Every curated news feed failed/);
+});
+
 // ---------- get_market_movers ----------
 
 test("get_market_movers: passes through ranked lists with changePct rounded", async () => {
@@ -431,9 +504,9 @@ test("get_dcf_sensitivity: base refusal and malformed axes are typed errors", as
   assert.match(missing.error, /shares, netDebt, growth, discountRate/);
 });
 
-test("registry: fifteen read-only tools, prompt list names each", () => {
-  assert.equal(TOOLS.length, 15);
-  assert.deepEqual(TOOLS.map((t) => t.name), ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity", "compare_companies", "compare_dcfs", "get_current_analysis"]);
+test("registry: seventeen read-only tools, prompt list names each", () => {
+  assert.equal(TOOLS.length, 17);
+  assert.deepEqual(TOOLS.map((t) => t.name), ["resolve_ticker", "get_fundamentals", "get_price_history", "run_dcf", "compare_peers", "get_portfolio", "get_watchlist", "get_technicals", "get_seasonality", "get_recent_filings", "get_market_movers", "get_dcf_sensitivity", "compare_companies", "compare_dcfs", "get_current_analysis", "get_eight_k_events", "get_news"]);
   assert.equal(assertReadOnly(), true);
   const prompt = toolListForPrompt();
   for (const name of TOOLS.map((t) => t.name)) assert.match(prompt, new RegExp(name));

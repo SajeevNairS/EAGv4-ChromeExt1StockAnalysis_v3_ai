@@ -59,15 +59,21 @@ test("HTTP 500 is an http_error", async () => {
   assert.equal(r.reason, "http_error");
 });
 test("submissions zips recent arrays index-wise", async () => {
+  // The live EDGAR shape: singular keys (accessionNumber, filingDate,
+  // primaryDocument, form) and `items` as a comma-joined string.
   const fetchFn = async () => jsonResponse({
     name: "Apple Inc.", sic: "3571", sicDescription: "Computer and Office Equipment", fiscalYearEnd: "0930",
-    filings: { recent: { accessionNumbers: ["a1", "a2"], filingDates: ["2024-11-01", "2024-08-01"], forms: ["10-K", "10-Q"], primaryDocuments: ["d1.htm", "d2.htm"], items: [[], ["303.03"]] } },
+    filings: { recent: { accessionNumber: ["a1", "a2"], filingDate: ["2024-11-01", "2024-08-01"], form: ["10-K", "8-K"], primaryDocument: ["d1.htm", "d2.htm"], items: ["", "2.02,9.01"] } },
   });
   const r = await fetchSubmissions("320193", { fetchFn, storage: fakeStorage() });
   assert.equal(r.data.name, "Apple Inc.");
   assert.equal(r.data.filings.length, 2);
   assert.equal(r.data.filings[0].form, "10-K");
-  assert.deepEqual(r.data.filings[1].items, ["303.03"]);
+  assert.equal(r.data.filings[0].accessionNumber, "a1");
+  assert.equal(r.data.filings[0].filingDate, "2024-11-01");
+  assert.deepEqual(r.data.filings[0].items, []);
+  assert.equal(r.data.filings[1].form, "8-K");
+  assert.deepEqual(r.data.filings[1].items, ["2.02", "9.01"]);
 });
 test("lookupTicker resolves a listed stock to its CIK", () => {
   const map = { AAPL: { cik: "0000320193", name: "Apple Inc." } };

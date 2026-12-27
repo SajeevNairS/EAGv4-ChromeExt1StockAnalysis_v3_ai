@@ -20,7 +20,18 @@
     "https://query1.finance.yahoo.com/*",
     "https://query2.finance.yahoo.com/*",
     "http://127.0.0.1/*",
-    "http://localhost/*"
+    "http://localhost/*",
+    "https://feeds.finance.yahoo.com/*",
+    "https://news.google.com/*",
+    "https://www.cnbc.com/*",
+    "https://www.investing.com/*",
+    "https://www.benzinga.com/*",
+    "https://www.federalreserve.gov/*",
+    "https://www.ecb.europa.eu/*",
+    "https://nvidianews.nvidia.com/*",
+    "https://about.fb.com/*",
+    "https://blog.google/*",
+    "https://www.aboutamazon.com/*"
   ],
   "background": {
     "service_worker": "src/background/service-worker.js",

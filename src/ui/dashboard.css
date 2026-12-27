@@ -168,6 +168,15 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--muted)
 }
 
 
+/* ---------- News tab (SEC 8-K events + curated RSS headlines) ---------- */
+.news-list{list-style:none;padding:0;margin:0}
+.news-item{padding:.55rem 0;border-bottom:1px solid var(--line)}
+.news-item:last-child{border-bottom:0}
+.news-item a{color:var(--teal-dark);font-weight:600;text-decoration:none}
+.news-item a:hover{text-decoration:underline}
+.news-item .item-headline{display:block;margin:.15rem 0}
+.news-item .news-meta{display:block;font-size:.82rem;margin-top:.15rem;color:var(--muted)}
+
 /* ---------- Report tab (local LLM, validated against the fact sheet) ---------- */
 .report-head{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
 .report-verdict{font-size:1.05rem;font-weight:800;padding:.4rem .8rem;border-radius:999px}

@@ -83,6 +83,12 @@ export function suggestFollowUps({ question, steps, ticker: fallbackTicker } = {
   if (used.has("get_recent_filings") && !used.has("get_technicals") && ticker) {
     push(`Is ${ticker} overbought or breaking down?`);
   }
+  if (used.has("get_eight_k_events") && !used.has("get_news") && ticker) {
+    push(`What recent news headlines mention ${ticker}?`);
+  }
+  if (used.has("get_news") && !used.has("get_eight_k_events") && ticker) {
+    push(`What are ${ticker}'s recent 8-K filings and item headlines?`);
+  }
   if (ticker && !used.has("get_price_history")) {
     push(`What is ${ticker}'s price history over the last year?`);
   }

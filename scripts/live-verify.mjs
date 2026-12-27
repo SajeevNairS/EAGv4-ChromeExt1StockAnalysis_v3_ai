@@ -11,7 +11,7 @@
 // the fetchPrices fallback when Stooq is blocked); holdings/watchlist are
 // sample data injected as deps because there is no chrome.storage in Node.
 //
-//   node scripts/live-verify.mjs clarify|spy|default|named|overbought|portfolio|compare|followup|loaded
+//   node scripts/live-verify.mjs clarify|spy|default|named|overbought|portfolio|compare|followup|loaded|eightk|news
 //   node scripts/live-verify.mjs all
 //   node scripts/live-verify.mjs clarify --out docs/agent-trace-live.md
 //
@@ -25,6 +25,7 @@ import { fetchTickerMap, fetchSubmissions } from "../src/sources/sec-source.js";
 import { assembleFundamentals } from "../src/sources/fundamentals.js";
 import { fetchPrices } from "../src/sources/price-source.js";
 import { fetchMovers } from "../src/sources/movers-source.js";
+import { fetchNews } from "../src/sources/news.js";
 
 const BASE_URL = process.env.EL_BASE_URL ?? "http://127.0.0.1:8000/v1/";
 const MODEL = process.env.EL_MODEL ?? "muse-glimmer-1.5-30b";
@@ -107,6 +108,7 @@ function liveDeps() {
       loadHoldings: async () => SAMPLE_HOLDINGS,
       loadWatchlist: async () => ["NVDA", "AMD"],
       fetchMovers: () => fetchMovers(),
+      fetchNews: (ticker, opts) => fetchNews(ticker, opts),
       peerSets,
     }),
   };
@@ -255,6 +257,29 @@ const SCENARIOS = {
       if (result.stopped !== "final" || !result.final) failures.push(`run did not finish (stopped=${result.stopped})`);
       else if (!/fair value/i.test(result.final)) failures.push("final answer never mentioned the DCF fair value");
       else if (!/\bbuy\b/i.test(result.final)) failures.push("final answer never mentioned the report verdict (buy)");
+      return failures;
+    },
+  },
+  eightk: {
+    question: "What are NVDA's recent 8-K filings and what do the item codes mean?",
+    check(result) {
+      const failures = [];
+      if (!hasTool(result, "get_eight_k_events")) failures.push("no get_eight_k_events step — the agent should use the primary-source 8-K tool");
+      if (result.stopped !== "final" || !result.final) failures.push(`run did not finish (stopped=${result.stopped})`);
+      // Accept the item headline, a bare code, or the SEC title — the
+      // model may paraphrase "Item 2.02" as just "2.02" or the title.
+      else if (!(/Item\s*\d+\.\d+/i.test(result.final) || /\b\d{1,2}\.\d{2}\b/.test(result.final) || /Results of Operations|Other Events|Departure of Directors|Financial Statements and Exhibits|Regulation FD Disclosure/i.test(result.final))) failures.push("final answer never mentioned an 8-K item code or title");
+      return failures;
+    },
+  },
+  news: {
+    question: "What recent news headlines mention AAPL?",
+    check(result) {
+      const failures = [];
+      const call = result.steps.find((s) => s.tool === "get_news");
+      if (!call) failures.push("no get_news step — the agent should use the curated news tool");
+      else if (!Array.isArray(call.result?.items) || call.result.items.length === 0) failures.push("get_news returned no headlines");
+      if (result.stopped !== "final" || !result.final) failures.push(`run did not finish (stopped=${result.stopped})`);
       return failures;
     },
   },

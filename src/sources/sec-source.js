@@ -1,6 +1,7 @@
 // src/sources/sec-source.js — SEC ticker map, submissions, XBRL concepts.
 // Only network caller for SEC data. Fetch + storage are injectable for tests.
 import { getCached, setCached, CACHE_TTL } from "./cache.js";
+import { parseItemCodes } from "../lib/eight-k.js";
 
 // Resolve a user-entered symbol against a ticker map (fetchTickerMap's `map`).
 // company_tickers.json only lists SEC registrants (ticker -> CIK). Most ETFs
@@ -69,13 +70,18 @@ export async function fetchSubmissions(cik, deps = {}) {
   try {
     const json = await response.json();
     const recent = json?.filings?.recent ?? {};
-    const count = Array.isArray(recent.accessionNumbers) ? recent.accessionNumbers.length : 0;
+    // EDGAR's recent arrays use singular keys (accessionNumber, filingDate,
+    // primaryDocument) and `items` is a comma-joined string such as
+    // "8.01,9.01" (empty for non-8-K filings). Reading the plural forms
+    // silently produced zero filings, so normalize to the shape callers use:
+    // one object per filing, items as an array of item-code strings.
+    const count = Array.isArray(recent.accessionNumber) ? recent.accessionNumber.length : 0;
     const filings = Array.from({ length: count }, (_, i) => ({
-      accessionNumber: recent.accessionNumbers?.[i] ?? null,
-      filingDate: recent.filingDates?.[i] ?? null,
-      form: recent.forms?.[i] ?? null,
-      primaryDocument: recent.primaryDocuments?.[i] ?? null,
-      items: recent.items?.[i] ?? [],
+      accessionNumber: recent.accessionNumber?.[i] ?? null,
+      filingDate: recent.filingDate?.[i] ?? null,
+      form: recent.form?.[i] ?? null,
+      primaryDocument: recent.primaryDocument?.[i] ?? null,
+      items: parseItemCodes(recent.items?.[i]),
     }));
     const data = {
       name: json.name ?? json.entityName ?? null,

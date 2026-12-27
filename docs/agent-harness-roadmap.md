@@ -286,3 +286,29 @@ In short: the harness's next leap isn't a smarter loop — it's **more of
 the product's own deterministic intelligence made available as tools**,
 plus the ability to ask the user a question when it lacks an assumption.
 
+### Post-roadmap: trusted news discovery
+
+Two further read-only tools were added after the Waves above, answering
+the "no news feed" gap without scraping or untrusted hosts:
+
+- **`get_eight_k_events`** (`src/lib/eight-k.js` + `src/sources/eight-k.js`):
+  SEC 8-K item headlines from the submissions JSON, which already carries
+  each 8-K's item codes — mapped to SEC standard titles (Item 103 of
+  Regulation S-K). Primary-source company events; no document parsing.
+  Wiring it up exposed and fixed a latent bug: `fetchSubmissions` read
+  the plural EDGAR keys (`accessionNumbers`, `filingDates`,
+  `primaryDocuments`, `forms`) while EDGAR sends singular ones
+  (`accessionNumber`, `filingDate`, `primaryDocument`, `form`), so it
+  returned zero filings in production — silently emptying
+  `get_recent_filings` and the popup alerts too.
+- **`get_news`** (`src/lib/rss.js` + `src/sources/news.js`): headlines
+  only from a fixed, verified RSS allowlist — per-ticker Yahoo Finance
+  and Google News feeds, keyword-filtered CNBC/Investing.com/Benzinga,
+  the verified newsrooms of NVDA/META/GOOGL/AMZN, plus Federal Reserve /
+  ECB macro releases. No user-supplied URLs, no scraping; failed feeds
+  degrade to named `unavailable` entries. Reuters (RSS discontinued),
+  Bloomberg/WSJ/FT (paywalled), AP, MarketWatch MarketPulse and Microsoft
+  News (stale feeds) were checked and deliberately excluded. Both tools
+  also back the dashboard's new **News** tab, and the agent is steered to
+  present headlines as headlines, never as verified facts.
+

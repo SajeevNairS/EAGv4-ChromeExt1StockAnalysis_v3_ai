@@ -75,6 +75,20 @@ test("market movers live in the rail under the watchlist", () => {
 });
 
 
+test("news tab shows 8-K events and curated RSS headlines", () => {
+  assert.match(html, /<button role="tab" data-tab="news"[^>]*>News<\/button>/);
+  assert.match(html, /<section id="panel-news" class="panel hidden"><\/section>/);
+  const setTab = js.slice(js.indexOf("function setTab"), js.indexOf("async function init"));
+  assert.ok(setTab.includes('"news"'), "setTab toggles the news panel");
+  assert.match(setTab, /if \(name === "news" && state\.ticker\) renderNews\(\);/);
+  const loadTicker = js.slice(js.indexOf("async function loadTicker("), js.indexOf("function lastCloseChange()"));
+  assert.match(loadTicker, /state\.newsLoadedFor = null;/);
+  assert.match(loadTicker, /"report", "news"\]/);
+  assert.match(js, /async function renderNews\(\)/);
+  assert.match(js, /fetchEightKEvents\(ticker\)/);
+  assert.match(js, /fetchNews\(ticker, \{ companyName: state\.company\.name/);
+});
+
 test("tab bar and panels are hidden until a ticker loads", () => {
   assert.match(html, /<nav id="tabsNav" class="tabs hidden"/);
   assert.match(html, /<main id="mainPanels" class="hidden">/);

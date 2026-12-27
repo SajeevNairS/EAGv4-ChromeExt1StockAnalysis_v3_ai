@@ -71,11 +71,19 @@ local model. Ask a question (for example *"Compare NVDA and AMD on valuation
 and say which looks better supported"*) and the model decides which tools to
 call, one at a time, instead of receiving a prebuilt prompt:
 
-- **Tools** (`src/agent/tools.js`, all read-only, fifteen): `resolve_ticker`,
+- **Tools** (`src/agent/tools.js`, all read-only, seventeen): `resolve_ticker`,
   `get_fundamentals`, `get_price_history`, `run_dcf`, `compare_peers`,
   `get_portfolio`, `get_watchlist`, `get_technicals`, `get_seasonality`,
   `get_recent_filings`, `get_market_movers`, `get_dcf_sensitivity`,
-  `compare_companies`, `compare_dcfs`, and `get_current_analysis`. The
+  `compare_companies`, `compare_dcfs`, `get_current_analysis`,
+  `get_eight_k_events`, and `get_news`. `get_eight_k_events` turns the
+  8-K item codes in SEC submissions into SEC standard headlines (e.g.
+  *Item 2.02 — Results of Operations and Financial Condition*) — primary-source
+  company events; `get_news` returns headlines only from the curated RSS
+  allowlist (`src/sources/news.js`: per-ticker Yahoo Finance and Google
+  News feeds, keyword-filtered CNBC/Investing.com/Benzinga, and the
+  verified newsrooms of NVDA/META/GOOGL/AMZN), always with source and link.
+  The
   compound tools cover fundamentals side by side and DCF values on shared
   assumptions for 2–4 tickers in a single step (with per-row degradation
   when a company cannot be loaded). `get_current_analysis` reads the
@@ -184,6 +192,21 @@ chips under each answer start a new run from the tools actually used.
     for telemetry (only the report itself is stored).
   Prompts are quoted verbatim in
   [docs/prompts.md](docs/prompts.md).
+- **News** — two independent sections. **SEC 8-K events**: the company's
+  recent 8-K filings (last 90 days) with item codes turned into SEC
+  standard headlines and filing links — primary-source events from
+  `fetchSubmissions`, no document parsing needed. **Trusted news**:
+  headlines from the fixed RSS allowlist in `src/sources/news.js`
+  (pure parser in `src/lib/rss.js`), per-ticker feeds plus general feeds
+  filtered by ticker/company name, each headline labeled with its source.
+  A separate **Markets & policy** section carries Federal Reserve and ECB
+  releases. Nothing is scraped and no user-supplied URL is ever fetched;
+  a feed that fails is reported by name, and the other sections still
+  render. Cached 15 minutes (`el:news:<TICKER>`). Deliberately excluded
+  after verification: Reuters (free RSS discontinued), Bloomberg/WSJ/FT
+  (paywalled, no free RSS), AP (unreachable), MarketWatch MarketPulse
+  and Microsoft News (feeds stale since mid-2025), Zacks (unreachable),
+  Federal Register (bot wall), and SEC press-release RSS (404).
 - **Price-only tickers** — symbols absent from the SEC `company_tickers.json` list (ETFs such as
   SPYM, QQQ, VOO, VTI) are treated as `priceOnly` (`cik: null`) instead of "not found": prices are
   still fetched, and the Fundamentals panel shows a hoverable **price-history chart** (dollar/date

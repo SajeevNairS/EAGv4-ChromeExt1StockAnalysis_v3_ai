@@ -18,6 +18,9 @@ import { loadDemoPrices, loadDemoTickerMap, assembleDemoFundamentals, loadDemoSu
 import { loadPortfolio, savePortfolio } from "../sources/portfolio-store.js";
 import { loadWatchlist, saveWatchlist } from "../sources/watchlist-store.js";
 import { fetchMovers } from "../sources/movers-source.js";
+import { fetchEightKEvents } from "../sources/eight-k.js";
+import { fetchNews } from "../sources/news.js";
+import { extractEightKEvents } from "../lib/eight-k.js";
 import { mapBatched } from "../lib/batch.js";
 import { buildFactSheet, factSheetPaths } from "../lib/fact-sheet.js";
 import { generateReport } from "../llm/generate-report.js";
@@ -38,9 +41,10 @@ import { saveAgentTrace, loadAgentTraces, deleteAgentTrace, clearAgentTraces } f
 const QUOTE_BATCH_SIZE = 3;
 
 const $ = (id) => document.getElementById(id);
-const state = { ticker: null, candles: [], priceSource: null, fundamentals: null, computed: null, health: null, momentum: null, company: {}, demo: false, peersLoadedFor: null, peersTable: null, holdings: [], watchlist: [] };
+const state = { ticker: null, candles: [], priceSource: null, fundamentals: null, computed: null, health: null, momentum: null, company: {}, demo: false, peersLoadedFor: null, peersTable: null, newsLoadedFor: null, holdings: [], watchlist: [] };
 let watchlistRenderToken = 0;
 let moversRenderToken = 0;
+let newsRenderToken = 0;
 let watchlistCollapsed = false;
 let peersCache = null;
 
@@ -235,7 +239,7 @@ function setAnalysisVisible(visible) {
 async function loadTicker(rawTicker) {
   const ticker = String(rawTicker ?? "").trim().toUpperCase();
   if (!ticker) { showBanner("Enter a ticker first — for example AAPL.", ""); return; }
-  state.ticker = ticker; state.peersLoadedFor = null; state.peersTable = null;
+  state.ticker = ticker; state.peersLoadedFor = null; state.peersTable = null; state.newsLoadedFor = null;
   // Switching stocks is the only thing that resets the Report tab: stop
   // any generation for the old ticker and forget its rendered view.
   reportAbort?.abort();
@@ -248,7 +252,7 @@ async function loadTicker(rawTicker) {
   delete $("agentOutput")?.dataset.agentTouched;
   showBanner("");
   $("loadBtn").disabled = true; $("loadBtn").textContent = "Loading…";
-  const panels = ["fundamentals", "returns", "valuation", "peers", "report"];
+  const panels = ["fundamentals", "returns", "valuation", "peers", "report", "news"];
   for (const p of panels) $(`panel-${p}`).innerHTML = `<div class="skeleton"><span class="spinner"></span>Fetching ${p} data for ${escapeHtml(ticker)}…</div>`;
   try {
     const company = await resolveCompany(ticker);
@@ -1026,6 +1030,89 @@ async function renderPeers() {
 }
 
 
+// ---------- News tab ----------
+// Two independent sections: SEC 8-K item headlines (primary source) and
+// curated RSS headlines. Each degrades on its own — a failed section shows
+// its reason instead of hiding the other, and nothing is ever faked.
+// Demo mode makes no network calls, so the RSS section reports that
+// honestly while the 8-K section uses the demo fixture.
+function safeHref(url) {
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? escapeHtml(url) : "#";
+}
+function newsMeta(item) {
+  return `${escapeHtml(item.source ?? "")}${item.publishedAt ? ` · ${formatDate(item.publishedAt)}` : ""}`;
+}
+async function renderNews() {
+  const panel = $("panel-news");
+  if (!state.ticker) return;
+  if (state.newsLoadedFor === state.ticker) return;
+  const token = ++newsRenderToken;
+  const ticker = state.ticker;
+  panel.innerHTML = `<div class="skeleton"><span class="spinner"></span>Loading news for ${escapeHtml(ticker)}…</div>`;
+  let eightK;
+  if (state.demo) {
+    const res = await loadDemoSubmissions(ticker);
+    eightK = res.ok && res.data
+      ? { ok: true, priceOnly: false, events: extractEightKEvents(res.data.filings, { cik: state.company?.cik ?? null }) }
+      : { ok: false, reason: res.reason ?? "no_demo_data" };
+  } else {
+    eightK = await fetchEightKEvents(ticker);
+  }
+  if (token !== newsRenderToken || state.ticker !== ticker) return;
+  let news;
+  if (state.demo) {
+    news = { ok: false, reason: "demo_mode" };
+  } else {
+    news = await fetchNews(ticker, { companyName: state.company.name ?? null });
+  }
+  if (token !== newsRenderToken || state.ticker !== ticker) return;
+
+  let eightKHtml;
+  if (!eightK?.ok) {
+    eightKHtml = `<div class="card panel-card"><h3>SEC 8-K events</h3><p class="warning">⚠ Could not load 8-K filings for ${escapeHtml(ticker)} (${escapeHtml(eightK?.reason ?? "unknown error")}).</p></div>`;
+  } else if (eightK.priceOnly) {
+    eightKHtml = `<div class="card panel-card"><h3>SEC 8-K events</h3><p class="muted">${escapeHtml(ticker)} is a price-only symbol with no SEC filings, so there are no 8-K events.</p></div>`;
+  } else if (!eightK.events.length) {
+    eightKHtml = `<div class="card panel-card"><h3>SEC 8-K events</h3><p class="muted">No 8-K filings for ${escapeHtml(ticker)} in the last 90 days.</p></div>`;
+  } else {
+    const rows = eightK.events.map((event) => `<li class="news-item">
+      <span class="news-meta">Filed ${formatDate(event.filingDate)}</span>
+      ${event.items.length
+        ? event.items.map((item) => `<span class="item-headline">${escapeHtml(item.headline)}</span>`).join("")
+        : `<span class="item-headline muted">Item codes unavailable</span>`}
+      <a href="${safeHref(event.url)}" target="_blank" rel="noopener">View filing ↗</a>
+    </li>`).join("");
+    eightKHtml = `<div class="card panel-card"><h3>SEC 8-K events <span>Primary source · last 90 days</span></h3><ul class="news-list">${rows}</ul></div>`;
+  }
+
+  let newsHtml;
+  if (!news?.ok) {
+    newsHtml = `<div class="card panel-card"><h3>Trusted news</h3><p class="warning">⚠ ${news?.reason === "demo_mode" ? "News feeds are not available in demo mode — demo makes no network calls." : "Every curated news feed failed. Try again shortly."}</p></div>`;
+  } else if (!news.company.length) {
+    newsHtml = `<div class="card panel-card"><h3>Trusted news</h3><p class="muted">No matching headlines from the curated feeds for ${escapeHtml(ticker)} right now.</p></div>`;
+  } else {
+    const rows = news.company.map((item) => `<li class="news-item">
+      <a href="${safeHref(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>
+      <span class="news-meta">${newsMeta(item)}</span>
+    </li>`).join("");
+    const unavailableNote = news.unavailable.length
+      ? `<p class="muted" style="margin-top:.7rem">Unavailable: ${news.unavailable.map((u) => `${escapeHtml(u.name)} (${escapeHtml(u.reason)})`).join(" · ")}.</p>` : "";
+    newsHtml = `<div class="card panel-card"><h3>Trusted news <span>Curated RSS allowlist · headlines, not verified facts</span></h3><ul class="news-list">${rows}</ul>${unavailableNote}</div>`;
+  }
+
+  let macroHtml = "";
+  if (news?.ok && news.macro.length) {
+    const rows = news.macro.map((item) => `<li class="news-item">
+      <a href="${safeHref(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>
+      <span class="news-meta">${newsMeta(item)}</span>
+    </li>`).join("");
+    macroHtml = `<div class="card panel-card"><h3>Markets &amp; policy</h3><ul class="news-list">${rows}</ul></div>`;
+  }
+
+  panel.innerHTML = `${eightKHtml}${newsHtml}${macroHtml}`;
+  state.newsLoadedFor = ticker;
+}
+
 // ---------- Portfolio tab ----------
 let portfolioRenderToken = 0;
 async function refreshPortfolio() {
@@ -1703,11 +1790,12 @@ function setTab(name) {
     btn.setAttribute("aria-selected", String(active));
   });
   // Portfolio is not a tab: it lives below the layout and is always visible.
-  for (const p of ["fundamentals", "returns", "valuation", "peers", "report", "agent"]) {
+  for (const p of ["fundamentals", "returns", "valuation", "peers", "report", "news", "agent"]) {
     $(`panel-${p}`).classList.toggle("hidden", p !== name);
   }
   if (name === "report" && state.ticker) renderReport();
   if (name === "peers" && state.ticker) renderPeers();
+  if (name === "news" && state.ticker) renderNews();
   if (name === "agent") { renderAgent(); renderAgentHistory(); }
   if (name === "valuation" && state.ticker && !$("dcfOutput")) prefillValuation();
 }

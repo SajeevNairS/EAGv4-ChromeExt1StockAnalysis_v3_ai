@@ -6,6 +6,7 @@ export const CACHE_TTL = Object.freeze({
   tickerMap: 24 * 60 * 60 * 1000,
   submissions: 12 * 60 * 60 * 1000,
   concept: 24 * 60 * 60 * 1000,
+  news: 15 * 60 * 1000,
 });
 export const CACHE_CAP = 500;
 

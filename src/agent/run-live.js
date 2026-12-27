@@ -17,6 +17,7 @@ import { fetchPrices } from "../sources/price-source.js";
 import { loadPortfolio } from "../sources/portfolio-store.js";
 import { loadWatchlist } from "../sources/watchlist-store.js";
 import { fetchMovers } from "../sources/movers-source.js";
+import { fetchNews } from "../sources/news.js";
 import {
   loadDemoTickerMap,
   loadDemoSubmissions,
@@ -33,6 +34,7 @@ function liveToolDeps() {
     loadHoldings: () => loadPortfolio(),
     loadWatchlist: () => loadWatchlist(),
     fetchMovers: () => fetchMovers(),
+    fetchNews: (ticker, opts) => fetchNews(ticker, opts),
   };
 }
 
@@ -63,6 +65,12 @@ function demoToolDeps() {
     loadHoldings: () => loadPortfolio(),
     loadWatchlist: () => loadWatchlist(),
     fetchMovers: () => fetchMovers({ fetchFn: (ticker) => loadDemoPrices(ticker) }),
+    // Demo mode makes no network calls; news is reported unavailable
+    // (not empty) so the agent says so instead of claiming no news.
+    fetchNews: async (ticker) => ({
+      ok: true, ticker, company: [], macro: [], sources: [],
+      unavailable: [{ feed: "news", name: "News feeds", reason: "demo_mode" }], demo: true,
+    }),
   };
 }
 

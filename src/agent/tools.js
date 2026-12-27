@@ -1,13 +1,14 @@
-// src/agent/tools.js — the fifteen read-only tools the agent may call.
+// src/agent/tools.js — the seventeen read-only tools the agent may call.
 //
 // The model chooses tools and narrates; every number comes from a tier-one
 // calculator here. Tools never fetch the network themselves: data sources are
 // injected as `deps` (bound by src/agent/run-live.js, faked in tests), and
 // all arithmetic is delegated to src/lib (computeMetrics, healthScore,
 // yearlyReturns, topMoves, runDCF, comparePeers, momentumSummary,
-// monthAverages, portfolioTotals, watchlistQuote, sensitivityMatrix) or to
-// the pure extractors in src/sources (extractAlerts). Pure apart from the
-// injected deps — no chrome, window, fetch or document.
+// monthAverages, portfolioTotals, watchlistQuote, sensitivityMatrix,
+// extractEightKEvents) or to the pure extractors in src/sources
+// (extractAlerts, fetchNews). Pure apart from the injected deps — no chrome,
+// window, fetch or document.
 //
 // Every tool returns { ok: true, result } or { ok: false, error } and never
 // throws. Percent values are rounded to one decimal; unavailable values are
@@ -21,6 +22,7 @@ import { monthAverages, monthName, quarterlyRanking, seasonalityNote } from "../
 import { portfolioTotals } from "../lib/portfolio.js";
 import { normalizeWatchlist, watchlistQuote } from "../lib/watchlist.js";
 import { extractAlerts, ALERT_CAP, ALERT_WINDOW_DAYS } from "../sources/alerts.js";
+import { extractEightKEvents, EIGHT_K_WINDOW_DAYS, EIGHT_K_LIMIT } from "../lib/eight-k.js";
 import { fundamentalsSummary, technicalSummary, buildCurrentAnalysis } from "./analysis-snapshot.js";
 
 export const TERMINAL_GROWTH = 0.03;
@@ -898,6 +900,80 @@ async function getCurrentAnalysis(args, deps) {
   return built.ok ? ok(built.result) : ok({ available: false, reason: built.error });
 }
 
+// ---------- get_eight_k_events ----------
+// The 8-K item headlines for one company (SEC submissions, primary source):
+// each recent 8-K with its Item codes turned into SEC standard titles —
+// e.g. "Item 2.02 — Results of Operations and Financial Condition".
+// Distinct from get_recent_filings, which reports form/date metadata only.
+
+async function getEightKEvents(args, deps) {
+  const ticker = normTicker(args?.ticker);
+  if (!ticker) return fail('A ticker symbol is required: pass a string such as "AAPL".');
+  const windowDays = Number.isFinite(args?.windowDays)
+    ? Math.min(365, Math.max(1, Math.trunc(args.windowDays)))
+    : EIGHT_K_WINDOW_DAYS;
+  const limit = Number.isFinite(args?.limit)
+    ? Math.min(20, Math.max(1, Math.trunc(args.limit)))
+    : EIGHT_K_LIMIT;
+  const loaded = await loadTickerMap(deps);
+  if (!loaded.ok) return fail(loaded.error);
+  const entry = tickerEntry(loaded.map, ticker);
+  if (!entry) return fail(`No company named '${ticker}' was found in the SEC company list. Check the ticker and try again.`);
+  const cik = padCik(entry.cik ?? entry.CIK);
+  if (!cik) {
+    return ok({ ticker, name: entry.name ?? entry.title ?? ticker, cik: null, priceOnly: true, windowDays, count: 0, events: [], note: "Price-only symbol: no SEC filings, so there are no 8-K events." });
+  }
+  if (typeof deps?.fetchSubmissions !== "function") return fail("No SEC filings source is configured.");
+  let res;
+  try {
+    res = await deps.fetchSubmissions(cik);
+  } catch (err) {
+    return fail(`Could not load SEC filings for ${ticker}: ${err?.message ?? String(err)}`);
+  }
+  if (!res?.ok || !Array.isArray(res.data?.filings)) {
+    return fail(`No SEC filings were returned for ${ticker}. The company may not file with the SEC, or the data source may be unavailable.`);
+  }
+  const events = extractEightKEvents(res.data.filings, { windowDays, limit, cik });
+  return ok({ ticker, name: res.data.name ?? entry.name ?? entry.title ?? ticker, cik, priceOnly: false, windowDays, count: events.length, events });
+}
+
+// ---------- get_news ----------
+// Headlines for one company from the curated RSS allowlist only
+// (per-ticker feeds, keyword-filtered general feeds, and the company's
+// newsroom when one is allowlisted). Headlines are reported with their
+// source and link; they are not verified facts. The fetch itself is
+// injected (deps.fetchNews, bound by run-live.js).
+
+async function getNews(args, deps) {
+  const ticker = normTicker(args?.ticker);
+  if (!ticker) return fail('A ticker symbol is required: pass a string such as "AAPL".');
+  const limit = Number.isFinite(args?.limit) ? Math.min(30, Math.max(1, Math.trunc(args.limit))) : 15;
+  const includeMacro = args?.includeMacro === true;
+  if (typeof deps?.fetchNews !== "function") return fail("No news source is configured.");
+  // Company name only sharpens the general-feed keyword filter; a failed
+  // lookup still leaves the ticker matchers, so it is best-effort.
+  let name = null;
+  const loaded = await loadTickerMap(deps);
+  if (loaded.ok) {
+    const entry = tickerEntry(loaded.map, ticker);
+    name = entry?.name ?? entry?.title ?? null;
+  }
+  let res;
+  try {
+    res = await deps.fetchNews(ticker, { companyName: name, limit });
+  } catch (err) {
+    return fail(`Could not load news for ${ticker}: ${err?.message ?? String(err)}`);
+  }
+  if (!res?.ok) {
+    return fail(res?.reason === "all_feeds_failed"
+      ? `Every curated news feed failed for ${ticker}. The sources may be unavailable; try again shortly.`
+      : `Could not load news for ${ticker}.`);
+  }
+  const result = { ticker, name, count: res.company.length, items: res.company, sources: res.sources ?? [], unavailable: res.unavailable ?? [] };
+  if (includeMacro) result.macro = res.macro ?? [];
+  return ok(result);
+}
+
 // ---------- Registry ----------
 
 export const TOOLS = [
@@ -1071,6 +1147,32 @@ export const TOOLS = [
     readOnly: true,
     returns: "{ available: false, reason } | { company, price, fundamentals, returns, technicals, valuation, peers, report }",
     run: getCurrentAnalysis,
+  },
+  {
+    name: "get_eight_k_events",
+    description: "Recent SEC Form 8-K filings for one company with item headlines (SEC standard titles, e.g. Item 2.02 — Results of Operations and Financial Condition), newest first, with filing links. Primary-source company events from SEC submissions; use for 'what did they file' / earnings-event questions. get_recent_filings only reports form and date metadata.",
+    parameters: [
+      { name: "ticker", type: "string", required: true, description: "Ticker symbol, e.g. AAPL" },
+      { name: "windowDays", type: "integer", required: false, description: "Lookback in days, 1-365 (default 90)" },
+      { name: "limit", type: "integer", required: false, description: "Maximum events to return, 1-20 (default 10)" },
+    ],
+    required: ["ticker"],
+    readOnly: true,
+    returns: "{ ticker, name, cik, priceOnly, windowDays, count, events: [{ filingDate, accessionNumber, primaryDocument, url, items: [{ code, title, headline }] }] }",
+    run: getEightKEvents,
+  },
+  {
+    name: "get_news",
+    description: "Recent news headlines for one company from a curated, allowlisted set of RSS feeds (per-ticker feeds, keyword-filtered general feeds, company newsroom when allowlisted). Each headline carries its source and link. Headlines are reported as headlines — do not present them as verified facts. Use for 'what is the news on' questions.",
+    parameters: [
+      { name: "ticker", type: "string", required: true, description: "Ticker symbol, e.g. AAPL" },
+      { name: "limit", type: "integer", required: false, description: "Maximum headlines to return, 1-30 (default 15)" },
+      { name: "includeMacro", type: "boolean", required: false, description: "Also return Federal Reserve / ECB policy releases as `macro` (default false)" },
+    ],
+    required: ["ticker"],
+    readOnly: true,
+    returns: "{ ticker, name, count, items: [{ title, link, publishedAt, source, feed, description }], sources, unavailable, macro? }",
+    run: getNews,
   },
 ];
 

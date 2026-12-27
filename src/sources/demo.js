@@ -64,7 +64,10 @@ export async function loadDemoSubmissions(ticker, deps = {}) {
     ok: true,
     data: {
       name: "Apple Inc.", sic: "3571", sicDescription: "Computer and Office Equipment",
-      fiscalYearEnd: "0930", filings: [{ accessionNumber: "0000320193-24-000098", filingDate: "2024-11-01", form: "10-K", primaryDocument: "aapl-20240928.htm", items: [] }],
+      fiscalYearEnd: "0930", filings: [
+        { accessionNumber: "0000320193-24-000110", filingDate: "2024-11-01", form: "8-K", primaryDocument: "aapl-20241101.htm", items: ["2.02", "9.01"] },
+        { accessionNumber: "0000320193-24-000098", filingDate: "2024-11-01", form: "10-K", primaryDocument: "aapl-20240928.htm", items: [] },
+      ],
     },
   };
 }
