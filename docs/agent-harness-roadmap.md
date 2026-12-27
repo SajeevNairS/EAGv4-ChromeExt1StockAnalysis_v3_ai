@@ -309,6 +309,6 @@ the "no news feed" gap without scraping or untrusted hosts:
   degrade to named `unavailable` entries. Reuters (RSS discontinued),
   Bloomberg/WSJ/FT (paywalled), AP, MarketWatch MarketPulse and Microsoft
   News (stale feeds) were checked and deliberately excluded. Both tools
-  also back the dashboard's new **News** left pane, and the agent is steered to
+  also back the dashboard's **News** tab and market-news left pane, and the agent is steered to
   present headlines as headlines, never as verified facts.
 

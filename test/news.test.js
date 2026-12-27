@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NEWS_FEEDS, IR_FEEDS, buildMatchers, fetchNews } from "../src/sources/news.js";
+import { NEWS_FEEDS, IR_FEEDS, buildMatchers, fetchNews, fetchMarketNews } from "../src/sources/news.js";
 
 function fakeStorage() {
   const map = new Map();
@@ -138,4 +138,53 @@ test("fetchNews: IR feeds only for mapped tickers, deduped by link, cached", asy
   const aapl = await fetchNews("AAPL", { fetchFn: aaplFetch, storage: fakeStorage() });
   assert.equal(aapl.ok, true);
   assert.equal(aaplFetch.calls.some((url) => url.includes("nvidianews")), false);
+});
+
+test("fetchMarketNews: general feeds unfiltered, macro separate, per-ticker feeds not fetched", async () => {
+  const fetchFn = fakeFetch([
+    ["www.cnbc.com", rss([
+      { title: "NVIDIA expands factories", link: "https://example.com/c1", pubDate: "Sun, 27 Dec 2026 02:00:00 +0000" },
+      { title: "Unrelated market story", link: "https://example.com/c2", pubDate: "Sun, 27 Dec 2026 01:00:00 +0000" },
+    ])],
+    ["www.investing.com", rss([])],
+    ["www.benzinga.com", rss([])],
+    ["www.federalreserve.gov", rss([{ title: "Fed release", link: "https://example.com/fed", pubDate: "Sat, 26 Dec 2026 08:00:00 +0000" }])],
+    ["www.ecb.europa.eu", rss([])],
+  ]);
+  const res = await fetchMarketNews({ fetchFn, storage: fakeStorage() });
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.items.map((i) => i.link), ["https://example.com/c1", "https://example.com/c2"], "no keyword filter: both CNBC stories kept, newest first");
+  assert.equal(res.macro.length, 1);
+  assert.equal(res.macro[0].source, "Federal Reserve");
+  assert.equal(fetchFn.calls.length, 5, "only the 3 general + 2 macro feeds are fetched");
+  assert.equal(fetchFn.calls.some((url) => url.includes("feeds.finance.yahoo.com") || url.includes("news.google.com")), false);
+  assert.deepEqual(res.unavailable, []);
+});
+
+test("fetchMarketNews: failing feeds degrade; all failing is not ok; refresh bypasses cache", async () => {
+  const oneFails = fakeFetch([
+    ["www.cnbc.com", { status: 500 }],
+    ["www.investing.com", rss([{ title: "still here", link: "https://example.com/i1" }])],
+    ["www.benzinga.com", rss([])],
+    ["www.federalreserve.gov", rss([])],
+    ["www.ecb.europa.eu", rss([])],
+  ]);
+  const storage = fakeStorage();
+  const res = await fetchMarketNews({ fetchFn: oneFails, storage });
+  assert.equal(res.ok, true);
+  assert.equal(res.items.length, 1);
+  assert.deepEqual(res.unavailable.map((u) => u.feed), ["cnbc"]);
+
+  const cached = await fetchMarketNews({ fetchFn: oneFails, storage });
+  assert.equal(cached.cached, true);
+
+  const callsBefore = oneFails.calls.length;
+  const refreshed = await fetchMarketNews({ fetchFn: oneFails, storage, refresh: true });
+  assert.equal(refreshed.cached, undefined);
+  assert.ok(oneFails.calls.length > callsBefore, "refresh refetches instead of serving the cache");
+
+  const none = await fetchMarketNews({ fetchFn: fakeFetch([]), storage: fakeStorage() });
+  assert.equal(none.ok, false);
+  assert.equal(none.reason, "all_feeds_failed");
+  assert.equal(none.unavailable.length, 5);
 });

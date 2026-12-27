@@ -75,15 +75,13 @@ test("market movers live in the rail under the watchlist", () => {
 });
 
 
-test("news is an always-visible left pane, not a tab", () => {
-  // No tab button and no tab panel: the pane is always visible instead.
-  assert.equal(html.includes('data-tab="news"'), false);
-  assert.equal(html.includes('<section id="panel-news"'), false);
+test("market news is an always-visible left pane, generic and ticker-independent", () => {
   const paneIdx = html.indexOf('id="newsPane"');
-  assert.notEqual(paneIdx, -1, "left news pane exists");
-  assert.ok(html.indexOf('id="panel-news"', paneIdx) > paneIdx, "render target lives inside the pane");
+  assert.notEqual(paneIdx, -1, "left market-news pane exists");
+  assert.ok(html.indexOf('id="panel-market"', paneIdx) > paneIdx, "render target lives inside the pane");
   assert.ok(paneIdx < html.indexOf('id="panel-portfolio"'), "left pane precedes the main column");
   assert.ok(paneIdx < html.indexOf('id="watchlistSidebar"'), "left pane precedes the watchlist rail");
+  assert.ok(html.includes('id="marketNewsRefreshBtn"'), "pane has a Refresh button");
   // Fixed like the right rail: top bar to viewport bottom, own scroll.
   const css = read("../src/ui/dashboard.css");
   // The media-query rule precedes the main one in the file; pick the fixed one.
@@ -98,17 +96,31 @@ test("news is an always-visible left pane, not a tab", () => {
   assert.match(css, /\.page\{[^}]*padding-left:23rem/);
   // On small screens the pane flows inline instead of pinning.
   assert.match(css, /@media \(max-width:980px\)\{[^}]*\.page\{[^}]*padding-left:1\.5rem[^}]*\}[\s\S]*?\.news-pane\{[^}]*position:static/);
-  // Loads with the ticker (not on tab click); a failed load resets the pane.
+  // Loads on startup (not on tab click or ticker load); Refresh re-fetches.
+  const init = js.slice(js.indexOf("async function init()"), js.indexOf("init();", js.indexOf("async function init()")));
+  assert.match(init, /renderMarketNews\(\);/);
+  assert.match(init, /renderMarketNews\(true\)/);
+  const loadTicker = js.slice(js.indexOf("async function loadTicker("), js.indexOf("function lastCloseChange()"));
+  assert.equal(loadTicker.includes("renderMarketNews"), false, "ticker loads do not touch the generic pane");
+  assert.match(js, /async function renderMarketNews\(refresh = false\)/);
+  assert.match(js, /fetchMarketNews\(\{ refresh \}\)/);
+});
+
+test("news tab shows 8-K events and ticker-specific headlines", () => {
+  assert.match(html, /<button role="tab" data-tab="news"[^>]*>News<\/button>/);
+  assert.match(html, /<section id="panel-news" class="panel hidden"><\/section>/);
   const setTab = js.slice(js.indexOf("function setTab"), js.indexOf("async function init"));
-  assert.equal(setTab.includes('"news"'), false, "setTab must not toggle or refresh the news pane");
+  assert.ok(setTab.includes('"news"'), "setTab toggles the news panel");
+  assert.match(setTab, /if \(name === "news" && state\.ticker\) renderNews\(\);/);
   const loadTicker = js.slice(js.indexOf("async function loadTicker("), js.indexOf("function lastCloseChange()"));
   assert.match(loadTicker, /state\.newsLoadedFor = null;/);
-  assert.match(loadTicker, /resetNewsPane\(\);/);
-  assert.match(loadTicker, /void renderNews\(\);/);
-  assert.match(js, /async function renderNews\(\)/);
-  assert.match(js, /fetchEightKEvents\(ticker\)/);
-  assert.match(js, /fetchNews\(ticker, \{ companyName: state\.company\.name/);
-  assert.match(js, /function resetNewsPane\(\)/);
+  assert.match(loadTicker, /"report", "news"\]/);
+  assert.equal(loadTicker.includes("renderNews()"), false, "news loads on tab click, not on ticker load");
+  const renderNews = js.slice(js.indexOf("async function renderNews()"), js.indexOf("// ---------- Portfolio tab"));
+  assert.match(renderNews, /fetchEightKEvents\(ticker\)/);
+  assert.match(renderNews, /fetchNews\(ticker, \{ companyName: state\.company\.name/);
+  assert.equal(renderNews.includes("news.macro"), false, "macro lives in the market pane, not the ticker tab");
+  assert.equal(renderNews.includes("Markets &amp; policy"), false);
 });
 
 test("tab bar and panels are hidden until a ticker loads", () => {

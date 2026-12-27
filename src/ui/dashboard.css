@@ -169,10 +169,11 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--muted)
 }
 
 
-/* ---------- News left pane (SEC 8-K events + curated RSS headlines) ---------- */
+/* ---------- News: market left pane (generic) + ticker News tab ---------- */
 .news-pane{position:fixed;top:var(--topbar-h);left:1.5rem;bottom:1.5rem;width:320px;z-index:10;padding:1rem 1.1rem;overflow-y:auto}
+.news-pane-head{display:flex;justify-content:space-between;align-items:center;gap:.75rem}
 .news-pane-head h2{margin:0;font-size:1.15rem}
-#panel-news{display:grid;gap:1rem}
+#panel-market{display:grid;gap:1rem}
 .news-list{list-style:none;padding:0;margin:0}
 .news-item{padding:.55rem 0;border-bottom:1px solid var(--line)}
 .news-item:last-child{border-bottom:0}

@@ -149,3 +149,69 @@ export async function fetchNews(ticker, deps = {}) {
   await setCached(cacheKey, result, CACHE_TTL.news, cacheDeps).catch(() => {});
   return result;
 }
+
+// Generic market news for the always-visible left pane: general feeds
+// (CNBC, Investing.com, Benzinga) unfiltered — top stories about stocks
+// and markets — plus macro feeds (Federal Reserve, ECB) kept separate.
+// No ticker is involved, so nothing is keyword-filtered. Returns
+// { ok, reason?, items, macro, sources, unavailable, cached? }, newest
+// first; ok is false only when every feed failed. Cached under its own
+// key for CACHE_TTL.news; deps.refresh bypasses the cache read.
+export async function fetchMarketNews(deps = {}) {
+  const limit = Number.isFinite(deps.limit) && deps.limit > 0 ? Math.min(30, Math.trunc(deps.limit)) : 20;
+  const doFetch = deps.fetchFn ?? globalThis.fetch;
+  if (typeof doFetch !== "function") return { ok: false, reason: "network_error", items: [], macro: [], sources: [], unavailable: [] };
+  const cacheDeps = deps.storage ? { storage: deps.storage } : {};
+  const cacheKey = "el:news:market";
+  if (!deps.refresh) {
+    const cached = await getCached(cacheKey, cacheDeps);
+    if (cached && typeof cached === "object" && Array.isArray(cached.items)) {
+      return { ...cached, cached: true };
+    }
+  }
+  const feeds = NEWS_FEEDS.filter((feed) => feed.kind === "general" || feed.kind === "macro");
+  const marketItems = [];
+  const macroItems = [];
+  const sources = [];
+  const unavailable = [];
+  const results = await Promise.allSettled(feeds.map(async (feed) => {
+    const text = await fetchFeedText(feed, null, doFetch);
+    const parsed = parseRss(text);
+    if (!parsed.ok) throw new Error(parsed.reason ?? "parse_error");
+    return { feed, items: parsed.items };
+  }));
+  for (let index = 0; index < results.length; index += 1) {
+    const settled = results[index];
+    const feed = feeds[index];
+    if (settled.status !== "fulfilled") {
+      unavailable.push({ feed: feed.id, name: feed.name, reason: settled.reason?.message ?? String(settled.reason ?? "fetch_failed") });
+      continue;
+    }
+    for (const item of settled.value.items) {
+      const shaped = {
+        title: item.title,
+        link: item.link,
+        publishedAt: item.publishedAt,
+        source: item.source ?? feed.name,
+        feed: feed.id,
+        description: item.description ?? null,
+      };
+      if (feed.kind === "macro") macroItems.push(shaped);
+      else marketItems.push(shaped);
+    }
+    sources.push(feed.name);
+  }
+  // Dedupe by link (a story syndicated into two feeds appears once).
+  const dedupe = (list) => {
+    const seen = new Set();
+    return list.filter((item) => (seen.has(item.link) ? false : (seen.add(item.link), true)));
+  };
+  const items = newestFirst(dedupe(marketItems)).slice(0, limit);
+  const macro = newestFirst(dedupe(macroItems)).slice(0, NEWS_MACRO_LIMIT);
+  if (sources.length === 0) {
+    return { ok: false, reason: "all_feeds_failed", items: [], macro: [], sources: [], unavailable };
+  }
+  const result = { ok: true, items, macro, sources, unavailable };
+  await setCached(cacheKey, result, CACHE_TTL.news, cacheDeps).catch(() => {});
+  return result;
+}

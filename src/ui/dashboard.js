@@ -19,7 +19,7 @@ import { loadPortfolio, savePortfolio } from "../sources/portfolio-store.js";
 import { loadWatchlist, saveWatchlist } from "../sources/watchlist-store.js";
 import { fetchMovers } from "../sources/movers-source.js";
 import { fetchEightKEvents } from "../sources/eight-k.js";
-import { fetchNews } from "../sources/news.js";
+import { fetchNews, fetchMarketNews } from "../sources/news.js";
 import { extractEightKEvents } from "../lib/eight-k.js";
 import { mapBatched } from "../lib/batch.js";
 import { buildFactSheet, factSheetPaths } from "../lib/fact-sheet.js";
@@ -45,6 +45,7 @@ const state = { ticker: null, candles: [], priceSource: null, fundamentals: null
 let watchlistRenderToken = 0;
 let moversRenderToken = 0;
 let newsRenderToken = 0;
+let marketNewsRenderToken = 0;
 let watchlistCollapsed = false;
 let peersCache = null;
 
@@ -240,7 +241,6 @@ async function loadTicker(rawTicker) {
   const ticker = String(rawTicker ?? "").trim().toUpperCase();
   if (!ticker) { showBanner("Enter a ticker first — for example AAPL.", ""); return; }
   state.ticker = ticker; state.peersLoadedFor = null; state.peersTable = null; state.newsLoadedFor = null;
-  resetNewsPane();
   // Switching stocks is the only thing that resets the Report tab: stop
   // any generation for the old ticker and forget its rendered view.
   reportAbort?.abort();
@@ -253,15 +253,12 @@ async function loadTicker(rawTicker) {
   delete $("agentOutput")?.dataset.agentTouched;
   showBanner("");
   $("loadBtn").disabled = true; $("loadBtn").textContent = "Loading…";
-  const panels = ["fundamentals", "returns", "valuation", "peers", "report"];
+  const panels = ["fundamentals", "returns", "valuation", "peers", "report", "news"];
   for (const p of panels) $(`panel-${p}`).innerHTML = `<div class="skeleton"><span class="spinner"></span>Fetching ${p} data for ${escapeHtml(ticker)}…</div>`;
   try {
     const company = await resolveCompany(ticker);
     state.company = company;
     await fetchCompanyMeta(company);
-    // The News pane is always visible and loads with the ticker, not on a
-    // tab click; fire it off in parallel — renderNews is token-guarded.
-    void renderNews();
     const [priceRes, fundRes] = await Promise.all([
       state.demo ? loadDemoPrices(ticker) : fetchPrices(ticker),
       company.cik ? (state.demo ? assembleDemoFundamentals(ticker) : assembleFundamentals(company.cik)) : Promise.resolve(null),
@@ -304,7 +301,6 @@ async function loadTicker(rawTicker) {
     showBanner(error.message || `Could not load ${ticker}.`, "error");
     $("emptyState").classList.remove("hidden");
     $("companyHeader").classList.add("hidden");
-    resetNewsPane();
     setAnalysisVisible(false);
   } finally {
     $("loadBtn").disabled = false; $("loadBtn").textContent = "Load analysis";
@@ -1035,20 +1031,41 @@ async function renderPeers() {
 }
 
 
-// ---------- News left pane ----------
-// Always visible beside the tab panels: two independent sections — SEC 8-K
-// item headlines (primary source) and curated RSS headlines. Each degrades
-// on its own — a failed section shows its reason instead of hiding the
-// other, and nothing is ever faked. Demo mode makes no network calls, so
-// the RSS section reports that honestly while the 8-K section uses the
-// demo fixture. The pane is always visible, so on a ticker change or a
-// failed load it goes back to the empty state instead of keeping the
-// previous company's news.
-function resetNewsPane() {
-  newsRenderToken += 1;
-  state.newsLoadedFor = null;
-  const panel = $("panel-news");
-  if (panel) panel.innerHTML = `<p class="muted">Load a ticker to see SEC 8-K events and curated headlines.</p>`;
+// ---------- News: market pane (generic) + News tab (ticker-specific) ----------
+// The left pane is generic market news — top stories from the general
+// feeds plus Federal Reserve / ECB releases, independent of any ticker.
+// The News tab below is specific to the loaded ticker: SEC 8-K item
+// headlines (primary source) and curated headlines matching it. Both
+// degrade per-section and never invent headlines. Demo mode makes no
+// network calls, so the RSS parts report that honestly while the 8-K
+// part uses the demo fixture.
+function newsUnavailableNote(unavailable) {
+  return unavailable?.length
+    ? `<p class="muted" style="margin-top:.7rem">Unavailable: ${unavailable.map((u) => `${escapeHtml(u.name)} (${escapeHtml(u.reason)})`).join(" · ")}.</p>`
+    : "";
+}
+async function renderMarketNews(refresh = false) {
+  const panel = $("panel-market");
+  if (!panel) return;
+  const token = ++marketNewsRenderToken;
+  panel.innerHTML = `<div class="skeleton"><span class="spinner"></span>Loading market news…</div>`;
+  const result = state.demo ? { ok: false, reason: "demo_mode" } : await fetchMarketNews({ refresh });
+  if (token !== marketNewsRenderToken) return;
+  if (!result?.ok) {
+    panel.innerHTML = `<div class="card panel-card"><h3>Market news</h3><p class="warning">⚠ ${result?.reason === "demo_mode" ? "Market news feeds are not available in demo mode — demo makes no network calls." : "Every market news feed failed. Try again shortly."}</p></div>`;
+    return;
+  }
+  const headlineRows = (items) => items.map((item) => `<li class="news-item">
+      <a href="${safeHref(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>
+      <span class="news-meta">${newsMeta(item)}</span>
+    </li>`).join("");
+  const marketHtml = result.items.length
+    ? `<div class="card panel-card"><h3>Market news <span>General feeds · latest first</span></h3><ul class="news-list">${headlineRows(result.items)}</ul>${newsUnavailableNote(result.unavailable)}</div>`
+    : `<div class="card panel-card"><h3>Market news</h3><p class="muted">No market headlines from the curated feeds right now.</p>${newsUnavailableNote(result.unavailable)}</div>`;
+  const macroHtml = result.macro.length
+    ? `<div class="card panel-card"><h3>Markets &amp; policy</h3><ul class="news-list">${headlineRows(result.macro)}</ul></div>`
+    : "";
+  panel.innerHTML = `${marketHtml}${macroHtml}`;
 }
 function safeHref(url) {
   return typeof url === "string" && /^https?:\/\//i.test(url) ? escapeHtml(url) : "#";
@@ -1109,21 +1126,10 @@ async function renderNews() {
       <a href="${safeHref(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>
       <span class="news-meta">${newsMeta(item)}</span>
     </li>`).join("");
-    const unavailableNote = news.unavailable.length
-      ? `<p class="muted" style="margin-top:.7rem">Unavailable: ${news.unavailable.map((u) => `${escapeHtml(u.name)} (${escapeHtml(u.reason)})`).join(" · ")}.</p>` : "";
-    newsHtml = `<div class="card panel-card"><h3>Trusted news <span>Curated RSS allowlist · headlines, not verified facts</span></h3><ul class="news-list">${rows}</ul>${unavailableNote}</div>`;
+    newsHtml = `<div class="card panel-card"><h3>Trusted news <span>Curated RSS allowlist · headlines, not verified facts</span></h3><ul class="news-list">${rows}</ul>${newsUnavailableNote(news.unavailable)}</div>`;
   }
 
-  let macroHtml = "";
-  if (news?.ok && news.macro.length) {
-    const rows = news.macro.map((item) => `<li class="news-item">
-      <a href="${safeHref(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>
-      <span class="news-meta">${newsMeta(item)}</span>
-    </li>`).join("");
-    macroHtml = `<div class="card panel-card"><h3>Markets &amp; policy</h3><ul class="news-list">${rows}</ul></div>`;
-  }
-
-  panel.innerHTML = `${eightKHtml}${newsHtml}${macroHtml}`;
+  panel.innerHTML = `${eightKHtml}${newsHtml}`;
   state.newsLoadedFor = ticker;
 }
 
@@ -1803,13 +1809,14 @@ function setTab(name) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));
   });
-  // Portfolio and News are not tabs: the portfolio lives below the layout
-  // and News in the fixed left pane; both are always visible.
-  for (const p of ["fundamentals", "returns", "valuation", "peers", "report", "agent"]) {
+  // Portfolio is not a tab: it lives below the layout and is always visible.
+  // (Market news is a fixed left pane, not a tab either.)
+  for (const p of ["fundamentals", "returns", "valuation", "peers", "report", "news", "agent"]) {
     $(`panel-${p}`).classList.toggle("hidden", p !== name);
   }
   if (name === "report" && state.ticker) renderReport();
   if (name === "peers" && state.ticker) renderPeers();
+  if (name === "news" && state.ticker) renderNews();
   if (name === "agent") { renderAgent(); renderAgentHistory(); }
   if (name === "valuation" && state.ticker && !$("dcfOutput")) prefillValuation();
 }
@@ -1822,6 +1829,8 @@ async function init() {
   bindWatchlistControls();
   renderWatchlist();
   renderMovers();
+  renderMarketNews();
+  $("marketNewsRefreshBtn")?.addEventListener("click", () => renderMarketNews(true));
   $("demoBadge").classList.toggle("hidden", !state.demo);
   $("sourceBadge").classList.toggle("hidden", state.demo);
   $("tickerForm").addEventListener("submit", (event) => {
@@ -1848,6 +1857,7 @@ async function init() {
   $("panel-valuation").innerHTML = `<div class="skeleton">Load a ticker to run the adjustable DCF.</div>`;
   $("panel-peers").innerHTML = `<div class="skeleton">Load a ticker to compare curated peers.</div>`;
   $("panel-report").innerHTML = `<div class="skeleton">Load a ticker to generate a validated local-LLM research report.</div>`;
+  $("panel-news").innerHTML = `<div class="skeleton">Load a ticker to see its 8-K events and company headlines.</div>`;
   refreshPortfolio();
   const params = new URLSearchParams(window.location.search);
   const fromUrl = params.get("ticker");
@@ -1863,7 +1873,7 @@ async function init() {
     }
   } catch { /* the dashboard still works without a pending question */ }
   const tabParam = params.get("tab");
-  const initialTab = pendingQuestion ? "agent" : (["fundamentals", "returns", "valuation", "peers", "report", "agent"].includes(tabParam) ? tabParam : null);
+  const initialTab = pendingQuestion ? "agent" : (["fundamentals", "returns", "valuation", "peers", "report", "news", "agent"].includes(tabParam) ? tabParam : null);
   if (initialTab) setTab(initialTab);
   if (pendingQuestion && $("agentQuestion")) $("agentQuestion").value = pendingQuestion;
   if (fromUrl) { $("tickerInput").value = fromUrl; loadTicker(fromUrl); }

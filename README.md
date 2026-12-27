@@ -152,10 +152,12 @@ chips under each answer start a new run from the tools actually used.
 - The **watchlist and market movers live in a fixed right rail** that runs from just under the top
   bar to the bottom of the viewport and scrolls independently of the page. The page reserves space
   for the rail; at **≤ 980 px** the rail flows inline below the main content instead.
-- **News lives in a fixed left pane** (320 px, from just under the top bar to the bottom of the
-  viewport, scrolling independently) showing SEC 8-K item headlines and curated RSS headlines for
-  the loaded ticker. It is always visible regardless of the selected tab and loads automatically
-  when a ticker loads; at **≤ 980 px** it flows inline under the search bar instead.
+- **Market news lives in a fixed left pane** (320 px, from just under the top bar to the
+  viewport, scrolling independently) showing generic, ticker-independent latest news — top
+  stories from the general curated feeds plus Federal Reserve / ECB releases. It is always
+  visible regardless of the selected tab and ticker, loads on startup, and its **Refresh**
+  button bypasses the 15-minute cache; at **≤ 980 px** it flows inline under the search bar
+  instead.
 
 ## What it shows
 
@@ -196,17 +198,22 @@ chips under each answer start a new run from the tools actually used.
     for telemetry (only the report itself is stored).
   Prompts are quoted verbatim in
   [docs/prompts.md](docs/prompts.md).
-- **News** — the always-visible left pane, with two independent sections. **SEC 8-K events**: the company's
-  recent 8-K filings (last 90 days) with item codes turned into SEC
-  standard headlines and filing links — primary-source events from
+- **News** (ticker tab) — news specific to the loaded ticker, with two
+  independent sections. **SEC 8-K events**: the company's recent 8-K
+  filings (last 90 days) with item codes turned into SEC standard
+  headlines and filing links — primary-source events from
   `fetchSubmissions`, no document parsing needed. **Trusted news**:
   headlines from the fixed RSS allowlist in `src/sources/news.js`
   (pure parser in `src/lib/rss.js`), per-ticker feeds plus general feeds
   filtered by ticker/company name, each headline labeled with its source.
-  A separate **Markets & policy** section carries Federal Reserve and ECB
-  releases. Nothing is scraped and no user-supplied URL is ever fetched;
-  a feed that fails is reported by name, and the other sections still
-  render. Cached 15 minutes (`el:news:<TICKER>`). Deliberately excluded
+  Nothing is scraped and no user-supplied URL is ever fetched; a feed
+  that fails is reported by name, and the other sections still render.
+  Cached 15 minutes (`el:news:<TICKER>`).
+- **Market news** (left pane) — the generic counterpart: top stories from
+  the general feeds (CNBC, Investing.com, Benzinga) unfiltered, plus a
+  separate **Markets & policy** section of Federal Reserve and ECB
+  releases. It loads on startup, independent of any ticker, and is
+  cached under its own key (`el:news:market`). Deliberately excluded
   after verification: Reuters (free RSS discontinued), Bloomberg/WSJ/FT
   (paywalled, no free RSS), AP (unreachable), MarketWatch MarketPulse
   and Microsoft News (feeds stale since mid-2025), Zacks (unreachable),
