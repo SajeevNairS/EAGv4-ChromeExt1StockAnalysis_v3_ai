@@ -50,10 +50,10 @@ input:focus,button:focus-visible{outline:3px solid rgba(13,148,136,.35);outline-
 .tabs button.active{color:var(--teal-dark);border-bottom-color:var(--teal)}
 .tabs button:hover{color:var(--ink)}
 .count{background:var(--teal);color:#fff;border-radius:999px;padding:.05rem .45rem;font-size:.75rem}
-/* Page body reserves room for the fixed right rail (320px pane + gaps);
-   the rail itself is position:fixed, so it runs from just under the top
-   bar to the bottom of the viewport while the content scrolls. */
-.page{padding:0 1.5rem 1.5rem 1.5rem;padding-right:23rem}
+/* Page body reserves room for the fixed side panes (320px each + gaps);
+   the panes themselves are position:fixed, so they run from just under the
+   top bar to the bottom of the viewport while the content scrolls. */
+.page{padding:0 1.5rem 1.5rem 1.5rem;padding-left:23rem;padding-right:23rem}
 .content{min-width:0}
 /* Left column: tab panels on top, portfolio below. */
 .layout{display:flex;flex-direction:column;gap:1.5rem}
@@ -158,8 +158,9 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--muted)
 .mover-change.up{color:var(--green)}.mover-change.down{color:var(--red)}
 .mover-empty{padding:.35rem 0;font-size:.9rem}
 @media (max-width:980px){
-  .page{padding-right:1.5rem}
+  .page{padding-left:1.5rem;padding-right:1.5rem}
   .watchlist-sidebar{position:static;width:auto;overflow:visible}
+  .news-pane{position:static;width:auto;overflow:visible}
 }
 @media (max-width:760px){
   .searchbar{grid-template-columns:1fr}.search-note{border-left:0;padding-left:0}
@@ -168,7 +169,10 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 2.5rem;color:var(--muted)
 }
 
 
-/* ---------- News tab (SEC 8-K events + curated RSS headlines) ---------- */
+/* ---------- News left pane (SEC 8-K events + curated RSS headlines) ---------- */
+.news-pane{position:fixed;top:var(--topbar-h);left:1.5rem;bottom:1.5rem;width:320px;z-index:10;padding:1rem 1.1rem;overflow-y:auto}
+.news-pane-head h2{margin:0;font-size:1.15rem}
+#panel-news{display:grid;gap:1rem}
 .news-list{list-style:none;padding:0;margin:0}
 .news-item{padding:.55rem 0;border-bottom:1px solid var(--line)}
 .news-item:last-child{border-bottom:0}

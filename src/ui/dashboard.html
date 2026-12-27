@@ -44,6 +44,13 @@
   </aside>
 </section>
 
+<!-- Always-visible left pane: SEC 8-K events and curated headlines for the
+     loaded ticker, independent of the selected tab. -->
+<aside id="newsPane" class="news-pane card" aria-label="News">
+  <div class="news-pane-head"><h2>News</h2></div>
+  <div id="panel-news"><p class="muted">Load a ticker to see SEC 8-K events and curated headlines.</p></div>
+</aside>
+
 <div id="banner" class="banner hidden" role="alert"></div>
 
 <section id="companyHeader" class="company card hidden">
@@ -67,7 +74,6 @@
   <button role="tab" data-tab="valuation" aria-selected="false">Valuation</button>
   <button role="tab" data-tab="peers" aria-selected="false">Peers</button>
   <button role="tab" data-tab="report" aria-selected="false">Report</button>
-  <button role="tab" data-tab="news" aria-selected="false">News</button>
   <button role="tab" data-tab="agent" aria-selected="false">Agent</button>
 </nav>
 
@@ -78,7 +84,6 @@
       <section id="panel-valuation" class="panel hidden"></section>
       <section id="panel-peers" class="panel hidden"></section>
       <section id="panel-report" class="panel hidden"></section>
-      <section id="panel-news" class="panel hidden"></section>
       <section id="panel-agent" class="panel hidden">
         <div class="card panel-card">
           <h3>Agent</h3>

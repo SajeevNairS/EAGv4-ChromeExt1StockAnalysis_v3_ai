@@ -75,18 +75,40 @@ test("market movers live in the rail under the watchlist", () => {
 });
 
 
-test("news tab shows 8-K events and curated RSS headlines", () => {
-  assert.match(html, /<button role="tab" data-tab="news"[^>]*>News<\/button>/);
-  assert.match(html, /<section id="panel-news" class="panel hidden"><\/section>/);
+test("news is an always-visible left pane, not a tab", () => {
+  // No tab button and no tab panel: the pane is always visible instead.
+  assert.equal(html.includes('data-tab="news"'), false);
+  assert.equal(html.includes('<section id="panel-news"'), false);
+  const paneIdx = html.indexOf('id="newsPane"');
+  assert.notEqual(paneIdx, -1, "left news pane exists");
+  assert.ok(html.indexOf('id="panel-news"', paneIdx) > paneIdx, "render target lives inside the pane");
+  assert.ok(paneIdx < html.indexOf('id="panel-portfolio"'), "left pane precedes the main column");
+  assert.ok(paneIdx < html.indexOf('id="watchlistSidebar"'), "left pane precedes the watchlist rail");
+  // Fixed like the right rail: top bar to viewport bottom, own scroll.
+  const css = read("../src/ui/dashboard.css");
+  // The media-query rule precedes the main one in the file; pick the fixed one.
+  const paneRule = [...css.matchAll(/\.news-pane\{[^}]*\}/g)].map((m) => m[0]).find((r) => r.includes("position:fixed")) ?? "";
+  assert.ok(paneRule.includes("position:fixed"));
+  assert.ok(paneRule.includes("top:var(--topbar-h)"));
+  assert.ok(paneRule.includes("left:1.5rem"));
+  assert.ok(paneRule.includes("bottom:1.5rem"));
+  assert.ok(paneRule.includes("width:320px"));
+  assert.ok(paneRule.includes("overflow-y:auto"));
+  // Content reserves room for the pane so it never covers it.
+  assert.match(css, /\.page\{[^}]*padding-left:23rem/);
+  // On small screens the pane flows inline instead of pinning.
+  assert.match(css, /@media \(max-width:980px\)\{[^}]*\.page\{[^}]*padding-left:1\.5rem[^}]*\}[\s\S]*?\.news-pane\{[^}]*position:static/);
+  // Loads with the ticker (not on tab click); a failed load resets the pane.
   const setTab = js.slice(js.indexOf("function setTab"), js.indexOf("async function init"));
-  assert.ok(setTab.includes('"news"'), "setTab toggles the news panel");
-  assert.match(setTab, /if \(name === "news" && state\.ticker\) renderNews\(\);/);
+  assert.equal(setTab.includes('"news"'), false, "setTab must not toggle or refresh the news pane");
   const loadTicker = js.slice(js.indexOf("async function loadTicker("), js.indexOf("function lastCloseChange()"));
   assert.match(loadTicker, /state\.newsLoadedFor = null;/);
-  assert.match(loadTicker, /"report", "news"\]/);
+  assert.match(loadTicker, /resetNewsPane\(\);/);
+  assert.match(loadTicker, /void renderNews\(\);/);
   assert.match(js, /async function renderNews\(\)/);
   assert.match(js, /fetchEightKEvents\(ticker\)/);
   assert.match(js, /fetchNews\(ticker, \{ companyName: state\.company\.name/);
+  assert.match(js, /function resetNewsPane\(\)/);
 });
 
 test("tab bar and panels are hidden until a ticker loads", () => {

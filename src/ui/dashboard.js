@@ -240,6 +240,7 @@ async function loadTicker(rawTicker) {
   const ticker = String(rawTicker ?? "").trim().toUpperCase();
   if (!ticker) { showBanner("Enter a ticker first — for example AAPL.", ""); return; }
   state.ticker = ticker; state.peersLoadedFor = null; state.peersTable = null; state.newsLoadedFor = null;
+  resetNewsPane();
   // Switching stocks is the only thing that resets the Report tab: stop
   // any generation for the old ticker and forget its rendered view.
   reportAbort?.abort();
@@ -252,12 +253,15 @@ async function loadTicker(rawTicker) {
   delete $("agentOutput")?.dataset.agentTouched;
   showBanner("");
   $("loadBtn").disabled = true; $("loadBtn").textContent = "Loading…";
-  const panels = ["fundamentals", "returns", "valuation", "peers", "report", "news"];
+  const panels = ["fundamentals", "returns", "valuation", "peers", "report"];
   for (const p of panels) $(`panel-${p}`).innerHTML = `<div class="skeleton"><span class="spinner"></span>Fetching ${p} data for ${escapeHtml(ticker)}…</div>`;
   try {
     const company = await resolveCompany(ticker);
     state.company = company;
     await fetchCompanyMeta(company);
+    // The News pane is always visible and loads with the ticker, not on a
+    // tab click; fire it off in parallel — renderNews is token-guarded.
+    void renderNews();
     const [priceRes, fundRes] = await Promise.all([
       state.demo ? loadDemoPrices(ticker) : fetchPrices(ticker),
       company.cik ? (state.demo ? assembleDemoFundamentals(ticker) : assembleFundamentals(company.cik)) : Promise.resolve(null),
@@ -300,6 +304,7 @@ async function loadTicker(rawTicker) {
     showBanner(error.message || `Could not load ${ticker}.`, "error");
     $("emptyState").classList.remove("hidden");
     $("companyHeader").classList.add("hidden");
+    resetNewsPane();
     setAnalysisVisible(false);
   } finally {
     $("loadBtn").disabled = false; $("loadBtn").textContent = "Load analysis";
@@ -1030,12 +1035,21 @@ async function renderPeers() {
 }
 
 
-// ---------- News tab ----------
-// Two independent sections: SEC 8-K item headlines (primary source) and
-// curated RSS headlines. Each degrades on its own — a failed section shows
-// its reason instead of hiding the other, and nothing is ever faked.
-// Demo mode makes no network calls, so the RSS section reports that
-// honestly while the 8-K section uses the demo fixture.
+// ---------- News left pane ----------
+// Always visible beside the tab panels: two independent sections — SEC 8-K
+// item headlines (primary source) and curated RSS headlines. Each degrades
+// on its own — a failed section shows its reason instead of hiding the
+// other, and nothing is ever faked. Demo mode makes no network calls, so
+// the RSS section reports that honestly while the 8-K section uses the
+// demo fixture. The pane is always visible, so on a ticker change or a
+// failed load it goes back to the empty state instead of keeping the
+// previous company's news.
+function resetNewsPane() {
+  newsRenderToken += 1;
+  state.newsLoadedFor = null;
+  const panel = $("panel-news");
+  if (panel) panel.innerHTML = `<p class="muted">Load a ticker to see SEC 8-K events and curated headlines.</p>`;
+}
 function safeHref(url) {
   return typeof url === "string" && /^https?:\/\//i.test(url) ? escapeHtml(url) : "#";
 }
@@ -1789,13 +1803,13 @@ function setTab(name) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));
   });
-  // Portfolio is not a tab: it lives below the layout and is always visible.
-  for (const p of ["fundamentals", "returns", "valuation", "peers", "report", "news", "agent"]) {
+  // Portfolio and News are not tabs: the portfolio lives below the layout
+  // and News in the fixed left pane; both are always visible.
+  for (const p of ["fundamentals", "returns", "valuation", "peers", "report", "agent"]) {
     $(`panel-${p}`).classList.toggle("hidden", p !== name);
   }
   if (name === "report" && state.ticker) renderReport();
   if (name === "peers" && state.ticker) renderPeers();
-  if (name === "news" && state.ticker) renderNews();
   if (name === "agent") { renderAgent(); renderAgentHistory(); }
   if (name === "valuation" && state.ticker && !$("dcfOutput")) prefillValuation();
 }

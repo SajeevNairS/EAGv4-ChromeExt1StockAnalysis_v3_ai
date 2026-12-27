@@ -152,6 +152,10 @@ chips under each answer start a new run from the tools actually used.
 - The **watchlist and market movers live in a fixed right rail** that runs from just under the top
   bar to the bottom of the viewport and scrolls independently of the page. The page reserves space
   for the rail; at **≤ 980 px** the rail flows inline below the main content instead.
+- **News lives in a fixed left pane** (320 px, from just under the top bar to the bottom of the
+  viewport, scrolling independently) showing SEC 8-K item headlines and curated RSS headlines for
+  the loaded ticker. It is always visible regardless of the selected tab and loads automatically
+  when a ticker loads; at **≤ 980 px** it flows inline under the search bar instead.
 
 ## What it shows
 
@@ -192,7 +196,7 @@ chips under each answer start a new run from the tools actually used.
     for telemetry (only the report itself is stored).
   Prompts are quoted verbatim in
   [docs/prompts.md](docs/prompts.md).
-- **News** — two independent sections. **SEC 8-K events**: the company's
+- **News** — the always-visible left pane, with two independent sections. **SEC 8-K events**: the company's
   recent 8-K filings (last 90 days) with item codes turned into SEC
   standard headlines and filing links — primary-source events from
   `fetchSubmissions`, no document parsing needed. **Trusted news**:
